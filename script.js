@@ -77,14 +77,25 @@ document.addEventListener('DOMContentLoaded', () => {
      2. THEME TOGGLE (Dark Obsidian Slate <-> Braun Dieter Rams Gray)
      -------------------------------------------------------------------------- */
   if (themeToggleBtn) {
-    const savedTheme = localStorage.getItem('dust_theme') || 'dark';
-    document.body.setAttribute('data-theme', savedTheme);
+    // Unknown/missing saved values fall back to dark; storage may throw in
+    // sandboxed iframes, which must never kill the rest of the script.
+    let savedTheme = 'dark';
+    try { savedTheme = localStorage.getItem('dust_theme') || 'dark'; } catch (e) {}
+    const applyTheme = (name) => {
+      const theme = name === 'braun' ? 'braun' : 'dark';
+      document.body.setAttribute('data-theme', theme);
+      const floor = theme === 'braun' ? '#d4d8df' : '#13151b';
+      document.body.style.backgroundColor = floor;
+      document.documentElement.style.backgroundColor = floor;
+      document.documentElement.style.colorScheme = theme === 'braun' ? 'light' : 'dark';
+      themeToggleBtn.setAttribute('aria-pressed', theme === 'braun' ? 'true' : 'false');
+      return theme;
+    };
+    applyTheme(savedTheme);
 
     themeToggleBtn.addEventListener('click', () => {
-      const current = document.body.getAttribute('data-theme');
-      const next = current === 'dark' ? 'braun' : 'dark';
-      document.body.setAttribute('data-theme', next);
-      localStorage.setItem('dust_theme', next);
+      const next = applyTheme(document.body.getAttribute('data-theme') === 'braun' ? 'dark' : 'braun');
+      try { localStorage.setItem('dust_theme', next); } catch (e) {}
       playTactileAudio('pop');
 
       showToast(`Switched to ${next === 'dark' ? 'Dark Obsidian' : 'Braun Industrial Gray'} Palette`);
@@ -97,6 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (soundToggleBtn) {
     soundToggleBtn.addEventListener('click', () => {
       soundEnabled = !soundEnabled;
+      soundToggleBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
       const icon = soundToggleBtn.querySelector('i');
       if (soundEnabled) {
         icon.className = 'fa-solid fa-volume-high';
@@ -146,6 +158,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const navLinks = document.querySelectorAll('.nav-link');
   const sections = document.querySelectorAll('section[id]');
 
+  /* Control-deck spy: the last anchor past the reading line (32% down the
+     viewport) is current; page bottom keeps Channels lit. Clicking a key
+     lights it immediately and locks the spy until the reader scrolls
+     manually, so the key stays lit after an anchor jump. */
+  let spyLock = false;
+  function setActiveNav(id) {
+    navLinks.forEach(link => {
+      const on = link.getAttribute('data-nav') === id;
+      link.classList.toggle('active', on);
+      if (on) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    });
+  }
   function updateScrollSpy() {
     const scrollY = window.scrollY || window.pageYOffset;
 
@@ -157,25 +182,36 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Determine current section in view
-    let currentSectionId = '';
+    if (spyLock) return;
+    if (window.innerHeight + scrollY >= document.documentElement.scrollHeight - 2) {
+      setActiveNav('reach-me');
+      return;
+    }
+    const line = scrollY + window.innerHeight * 0.32;
+    let currentSectionId = 'about';
     sections.forEach(sec => {
-      const top = sec.offsetTop - 140;
-      const height = sec.offsetHeight;
-      if (scrollY >= top && scrollY < top + height) {
-        currentSectionId = sec.getAttribute('id');
-      }
+      const id = sec.getAttribute('id');
+      if (id === 'hero') return;
+      if (sec.getBoundingClientRect().top + scrollY <= line) currentSectionId = id;
     });
-
-    navLinks.forEach(link => {
-      link.classList.remove('active');
-      if (link.getAttribute('data-nav') === currentSectionId) {
-        link.classList.add('active');
-      }
-    });
+    setActiveNav(currentSectionId);
   }
 
-  window.addEventListener('scroll', updateScrollSpy, { passive: true });
+  let spyTicking = false;
+  function requestSpy() {
+    if (spyTicking) return;
+    spyTicking = true;
+    requestAnimationFrame(() => { spyTicking = false; updateScrollSpy(); });
+  }
+  window.addEventListener('scroll', requestSpy, { passive: true });
+  window.addEventListener('resize', requestSpy);
+  window.addEventListener('load', requestSpy);
+  ['wheel', 'touchmove', 'keydown'].forEach(ev =>
+    window.addEventListener(ev, () => { if (spyLock) { spyLock = false; requestSpy(); } }, { passive: true }));
+  navLinks.forEach(link => link.addEventListener('click', () => {
+    spyLock = true;
+    setActiveNav(link.getAttribute('data-nav'));
+  }));
   updateScrollSpy();
 
   /* --------------------------------------------------------------------------
@@ -235,3 +271,4 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, { passive: true });
 });
+

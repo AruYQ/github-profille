@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" style="background-color:#13151b;color-scheme:dark">
 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#13151b" />
   <title>dust.pth | Dustin (AruYQ) — CS Student & App Developer</title>
   <meta name="description"
     content="Personal portfolio of Dustin (AruYQ / dust.pth) — Computer Science student, application developer, and tactile UI/UX enthusiast." />
@@ -39,7 +41,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 
-<body data-theme="dark">
+<body data-theme="dark" style="background-color:#13151b">
 
   <main class="page-container">
 
@@ -621,31 +623,29 @@
     <span id="toastMessage">Copied to clipboard!</span>
   </div>
 
-  <!-- Symmetrical Floating Bottom Bar -->
-  <nav class="bottom-nav">
+  <!-- Floating glass navbar: pill above the bottom edge, LED = current section.
+        Labels follow the live site: About=#about, Stack=#stack,
+        Projects=#projects, Channels=#reach-me. -->
+  <nav class="bottom-nav" aria-label="Main navigation">
     <div class="nav-container">
 
-      <a href="#hero" class="nav-brand skeuo-pill" title="Back to Top">
-        <span class="status-dot"></span>
-        <span class="brand-text">dust.pth</span>
-      </a>
-
-      <!-- Quick Section Jump Controls -->
-      <div class="nav-links-deck skeuo-well">
-        <a href="#about" class="nav-link" data-nav="about">About</a>
-        <a href="#stack" class="nav-link" data-nav="stack">Stack</a>
-        <a href="#projects" class="nav-link" data-nav="projects">Projects</a>
-        <a href="#reach-me" class="nav-link" data-nav="reach-me">Channels</a>
+      <div class="nav-links-deck">
+        <a href="#about" class="nav-link" data-nav="about"><span class="nav-led" aria-hidden="true"></span>About</a>
+        <a href="#stack" class="nav-link" data-nav="stack"><span class="nav-led" aria-hidden="true"></span>Stack</a>
+        <a href="#projects" class="nav-link" data-nav="projects"><span class="nav-led" aria-hidden="true"></span>Projects</a>
+        <a href="#reach-me" class="nav-link" data-nav="reach-me"><span class="nav-led" aria-hidden="true"></span>Channels</a>
       </div>
+
+      <div class="nav-divider" aria-hidden="true"></div>
 
       <div class="nav-controls">
         <button class="skeuo-icon-btn" id="soundToggleBtn" aria-label="Toggle Sound Effects"
-          title="Tactile Haptic Sound">
+          aria-pressed="true" title="Tactile Haptic Sound">
           <i class="fa-solid fa-volume-high"></i>
         </button>
 
         <button class="skeuo-icon-btn" id="themeToggleBtn" aria-label="Toggle Theme Palette"
-          title="Toggle Palette Style">
+          aria-pressed="false" title="Toggle Palette Style">
           <i class="fa-solid fa-palette"></i>
         </button>
       </div>

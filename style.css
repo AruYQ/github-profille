@@ -5,6 +5,25 @@
    ========================================================================== */
 
 :root {
+  --bg-body: #13151b;
+  --bg-surface: #13151b;
+  --bg-surface-elevated: #13151b;
+  --text-primary: #f2f5fa;
+  --text-secondary: #9098aa;
+  --text-muted: #5e6678;
+  --border-hairline: rgba(220, 20, 60, 0.45);
+  --border-subtle: rgba(220, 20, 60, 0.25);
+  --border-focus: rgba(220, 20, 60, 0.5);
+
+  /* Dual-Shadow Neumorphism Physics */
+  --raised-card: 14px 14px 28px rgba(0, 0, 0, 0.62), -10px -10px 22px rgba(255, 255, 255, 0.032);
+  --raised-card-hover: 18px 18px 36px rgba(0, 0, 0, 0.72), -12px -12px 26px rgba(255, 255, 255, 0.045);
+  --raised-btn: 5px 5px 12px rgba(0, 0, 0, 0.55), -4px -4px 10px rgba(255, 255, 255, 0.038);
+  --raised-btn-hover: 7px 7px 16px rgba(0, 0, 0, 0.65), -5px -5px 12px rgba(255, 255, 255, 0.05);
+  --inset-well: inset 4px 4px 8px rgba(0, 0, 0, 0.65), inset -3px -3px 7px rgba(255, 255, 255, 0.028);
+  --inset-pressed: inset 3px 3px 6px rgba(0, 0, 0, 0.75), inset -2px -2px 5px rgba(255, 255, 255, 0.03);
+  --rim-highlight: inset 0 1px 1px rgba(255, 255, 255, 0.08);
+
   /* Brand & Status Accents (Secondary Color: Crimson Red) */
   --accent-crimson: #dc143c;
   --accent-crimson-glow: rgba(220, 20, 60, 0.38);
@@ -1269,3 +1288,103 @@ body[data-theme="braun"] .row-badge {
     font-size: 0.78rem;
   }
 }
+/* ==========================================================================
+   NAVBAR + BACKGROUND FLOOR (approved preview, applied to live):
+   (a) background floor lock — the Mac panel rendered the dark theme on a
+       white page (light text unreadable). The floor is explicit per theme
+       on html/body/main/footer, not only a variable, and :root defaults to
+       the dark palette so a missing/unknown theme can never strand light
+       text on a light background. Braun stays light with dark text.
+   (b) floating glass navbar — a pill floating above the bottom edge,
+       translucent + backdrop blur, in the crimson/Braun morphism family.
+   ========================================================================== */
+html{background-color:#13151b}
+html:has(body[data-theme="braun"]){background-color:#d4d8df}
+body[data-theme="dark"],body[data-theme="dark"] .page-container,body[data-theme="dark"] .site-footer{background-color:#13151b!important}
+body[data-theme="braun"],body[data-theme="braun"] .page-container,body[data-theme="braun"] .site-footer{background-color:#d4d8df!important}
+body:not([data-theme="braun"]),body:not([data-theme="braun"]) .page-container,body:not([data-theme="braun"]) .site-footer{background-color:#13151b!important}
+
+body[data-theme="dark"]{
+  --glass-bg:rgba(19,21,27,.68); --glass-border:rgba(255,255,255,.16);
+  --glass-shadow:0 18px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);
+  --glass-active:rgba(255,255,255,.13); --glass-hover:rgba(255,255,255,.08);
+  --glass-divider:rgba(255,255,255,.14); --led-off:rgba(255,255,255,.22);
+  --nav-label:#a7afc0;
+}
+body[data-theme="braun"]{
+  --glass-bg:rgba(212,216,223,.62); --glass-border:rgba(255,255,255,.7);
+  --glass-shadow:0 18px 40px rgba(120,130,145,.45),inset 0 1px 0 rgba(255,255,255,.85);
+  --glass-active:rgba(255,255,255,.55); --glass-hover:rgba(255,255,255,.35);
+  --glass-divider:rgba(26,30,38,.16); --led-off:rgba(26,30,38,.28);
+  --nav-label:#454f61;
+}
+html{scroll-padding-top:24px;scroll-padding-bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.bottom-nav{
+  bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  left:50%;right:auto;width:max-content;max-width:calc(100vw - 16px);
+  transform:translateX(-50%);pointer-events:auto;
+}
+.nav-container{
+  max-width:none;margin:0;padding:6px;gap:4px;align-items:center;justify-content:center;
+  border-radius:9999px;background:var(--glass-bg);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  border:1px solid var(--glass-border);box-shadow:var(--glass-shadow);
+  transition:background-color .35s ease;
+}
+.nav-links-deck{display:flex;flex:1 1 auto;min-width:0;gap:2px;padding:0;border-radius:9999px;background:none;box-shadow:none}
+.nav-link,.nav-link:link,.nav-link:visited{
+  position:relative;flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;padding:8px 15px;border-radius:9999px;white-space:nowrap;
+  font-family:var(--font-main);font-size:.875rem;font-weight:600;letter-spacing:.01em;line-height:1.2;
+  color:var(--nav-label);background:transparent;border:none;box-shadow:none;
+  transition:background-color .18s ease,color .18s ease,transform .12s ease-out;
+}
+.nav-led{width:6px;height:6px;flex-shrink:0;border-radius:50%;background:var(--led-off);transition:background .18s ease,box-shadow .18s ease}
+@media (hover:hover){
+  .nav-link:hover{color:var(--text-primary);background:var(--glass-hover);box-shadow:none}
+  .bottom-nav .skeuo-icon-btn:hover{background:var(--glass-hover);box-shadow:none;transform:none;color:var(--accent-crimson)}
+}
+.nav-link:active{transform:scale(.97)}
+.nav-link.active{color:var(--text-primary);font-weight:700;background:var(--glass-active);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px var(--glass-divider)}
+.nav-link.active .nav-led{background:var(--accent-crimson);box-shadow:0 0 8px rgba(220,20,60,.8),0 0 2px var(--accent-crimson)}
+.nav-link.active::after{content:'';position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--accent-crimson);box-shadow:0 0 6px rgba(220,20,60,.8)}
+.nav-divider{width:1px;align-self:stretch;flex-shrink:0;margin:8px 4px;background:var(--glass-divider)}
+.nav-controls{gap:2px;align-items:center}
+.bottom-nav .skeuo-icon-btn{
+  width:44px;height:44px;min-height:44px;border-radius:9999px;
+  background:transparent;border:none;box-shadow:none;color:var(--nav-label);
+  transition:background-color .18s ease,color .18s ease,transform .12s ease-out;
+}
+.bottom-nav .skeuo-icon-btn:active{transform:scale(.94);box-shadow:none}
+.bottom-nav .skeuo-icon-btn[aria-pressed="true"]{background:var(--glass-active);color:var(--accent-crimson);box-shadow:inset 0 0 0 1px var(--glass-divider)}
+.bottom-nav a:focus-visible,.bottom-nav button:focus-visible{outline:2px solid var(--accent-crimson);outline-offset:2px}
+/* consequences of the floating pill: toast clears it, footer is not covered */
+.skeuo-toast{bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.site-footer{padding-bottom:calc(124px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media (prefers-reduced-motion:reduce){
+  .nav-container,.nav-link,.nav-led,.bottom-nav .skeuo-icon-btn{transition:none}
+  .nav-link:active,.bottom-nav .skeuo-icon-btn:active{transform:none}
+}
+@media (forced-colors:active){
+  .nav-container{border:1px solid CanvasText}
+  .nav-link.active{outline:1px solid CanvasText}
+  .nav-link.active .nav-led{forced-color-adjust:none}
+}
+@media (max-width:600px){
+  .bottom-nav{width:calc(100vw - 16px)}
+  .nav-container{padding:5px;gap:2px}
+  .nav-link{padding:8px 4px;font-size:clamp(.75rem,3.2vw,.875rem);letter-spacing:0}
+  .nav-led{display:none}
+  .nav-divider{display:none}
+  .bottom-nav .skeuo-icon-btn{width:44px;height:44px}
+}
+@media (max-width:380px){
+  /* two-row pill: labels row, toggles row — nothing clipped, targets stay 44px */
+  .nav-container{flex-wrap:wrap;border-radius:26px;padding:6px 8px;row-gap:2px}
+  .nav-links-deck{flex:1 1 100%;justify-content:center}
+  .nav-link{flex:0 1 auto;padding:8px 9px;font-size:.75rem}
+  .nav-controls{flex:1 1 100%;justify-content:center}
+  .skeuo-toast{bottom:calc(152px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .site-footer{padding-bottom:calc(184px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+}
+
