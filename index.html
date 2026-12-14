@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" style="background-color:#13151b;color-scheme:dark">
+<html lang="en" style="background-color:#16171a;color-scheme:dark">
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="dark light" />
-  <meta name="theme-color" content="#13151b" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#16171a" />
   <title>dust.pth | Dustin (AruYQ) — CS Student & App Developer</title>
   <meta name="description"
     content="Personal portfolio of Dustin (AruYQ / dust.pth) — Computer Science student, application developer, and tactile UI/UX enthusiast." />
@@ -26,11 +26,11 @@
   <meta name="twitter:description" content="Personal portfolio of Dustin (AruYQ / dust.pth) — Computer Science student, application developer, and tactile UI/UX enthusiast." />
   <meta name="twitter:image" content="https://iciclee.cv/og-cover.jpg" />
 
-  <!-- Typography: Plus Jakarta Sans & JetBrains Mono -->
+  <!-- Typography: Archivo & IBM Plex Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap"
     rel="stylesheet" />
 
   <!-- Font Awesome Vector Icons -->
@@ -41,54 +41,56 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 
-<body data-theme="dark" style="background-color:#13151b">
+<body data-theme="dark" style="background-color:#16171a">
 
   <main class="page-container">
 
     <!-- HERO SECTION / CENTRAL CONSOLE DECK -->
     <section class="hero-section" id="hero">
-      <div class="skeuo-card hero-card">
+      <div class="skeuo-card hero-card" data-spot>
         <div class="card-inner">
 
           <!-- Top Machine Spec Header -->
           <div class="card-meta-bar">
             <div class="skeuo-well meta-pill">
-              <span class="indicator-led"></span>
               <span class="meta-label">OPEN FOR COLLABORATION</span>
             </div>
-            <div class="meta-coords">ID // ARUYQ.DEV</div>
           </div>
 
           <!-- Symmetrical Centered Avatar Emblem -->
           <div class="avatar-container">
-            <div class="avatar-well">
-              <div class="avatar-disc">
-                <img src="image.jpg" alt="Profile Dustin" class="avatar-image" />
+            <div class="avatar-stage">
+              <div class="avatar-well">
+                <div class="avatar-disc">
+                  <div class="avatar-mask">
+                    <img src="image.jpg" alt="Profile Dustin" class="avatar-image" />
+                    <span class="avatar-specular" aria-hidden="true"></span>
+                    <span class="avatar-shade" aria-hidden="true"></span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
           <!-- Central Title & Role Hierarchy -->
           <div class="hero-text-block">
-            <h1 class="hero-title">dust<span class="title-accent">.pth</span></h1>
-            <p class="hero-role">Computer Science Student &bull; App Developer &bull; Tactile UI/UX &bull; Tech Enthusiast</p>
+            <h1 class="hero-title"><span class="title-face">dust</span><span class="title-accent">.pth</span></h1>
+            <p class="hero-role"><span class="sr-only">Computer Science Student, App Developer, Tactile UI/UX, Tech Enthusiast</span><span class="typing-text" id="typingText" aria-hidden="true">Computer Science Student &bull; App Developer &bull; Tactile UI/UX &bull; Tech Enthusiast</span><span class="typing-caret" aria-hidden="true"></span></p>
           </div>
 
           <!-- Hero Stats -->
           <div class="hero-stats">
-            <div class="stat-item">
-              <span class="stat-value">5+</span>
-              <span class="stat-label">Featured Works</span>
+            <div class="stat-item"><span class="sr-only">5+ Featured Works</span>
+              <span class="stat-value" data-count="5" data-suffix="+" aria-hidden="true">5+</span>
+              <span class="stat-label" aria-hidden="true">Featured Works</span>
             </div>
-            <div class="stat-divider"></div>
-            <div class="stat-item">
-              <span class="stat-value">2</span>
-              <span class="stat-label">Core Collabs</span>
+            <div class="stat-item"><span class="sr-only">2 Core Collabs</span>
+              <span class="stat-value" data-count="2" data-suffix="" aria-hidden="true">2</span>
+              <span class="stat-label" aria-hidden="true">Core Collabs</span>
             </div>
-            <div class="stat-divider"></div>
-            <div class="stat-item">
-              <span class="stat-value">4+</span>
-              <span class="stat-label">Tech Domains</span>
+            <div class="stat-item"><span class="sr-only">4+ Tech Domains</span>
+              <span class="stat-value" data-count="4" data-suffix="+" aria-hidden="true">4+</span>
+              <span class="stat-label" aria-hidden="true">Tech Domains</span>
             </div>
           </div>
 
@@ -104,22 +106,16 @@
 
     <!-- ABOUT & COLLABORATION JOURNEY SECTION -->
     <section class="content-section" id="about">
-      <div class="section-heading-centered">
-        <div class="skeuo-well section-badge">
-          <i class="fa-solid fa-compass-drafting"></i>
-          <span>PROFILE // BIO</span>
-        </div>
+      <div class="section-heading-centered" data-reveal>
         <h2 class="section-title">About &amp; Journey</h2>
-        <div class="title-accent-line"></div>
         <p class="section-desc">Engineering practical software, intuitive interfaces, and collaborative systems.</p>
       </div>
 
       <div class="about-grid">
         <!-- Main Bio Card -->
-        <div class="skeuo-card about-card">
+        <div class="skeuo-card about-card" data-reveal data-spot>
           <div class="card-inner">
             <div class="card-top-tag">
-              <span class="status-dot"></span>
               <span class="mono-label">STUDENT &amp; BUILDER</span>
             </div>
             <h3 class="about-card-title">Crafting Reliable Apps &amp; Tactile Interfaces</h3>
@@ -152,7 +148,7 @@
         </div>
 
         <!-- Collaborative Experience Breakdown -->
-        <div class="skeuo-card experience-card">
+        <div class="skeuo-card experience-card" data-reveal data-spot>
           <div class="card-inner">
             <div class="card-top-tag">
               <i class="fa-solid fa-timeline"></i>
@@ -207,19 +203,14 @@
 
     <!-- TECHNICAL STACK DECK SECTION -->
     <section class="content-section" id="stack">
-      <div class="section-heading-centered">
-        <div class="skeuo-well section-badge">
-          <i class="fa-solid fa-microchip"></i>
-          <span>SYSTEM CAPABILITIES</span>
-        </div>
+      <div class="section-heading-centered" data-reveal>
         <h2 class="section-title">Tech Stack &amp; Tools</h2>
-        <div class="title-accent-line"></div>
         <p class="section-desc">Peralatan dan teknologi yang saya gunakan dalam membangun solusi digital.</p>
       </div>
 
       <div class="stack-grid">
         <!-- Mobile & Client -->
-        <div class="skeuo-card stack-card">
+        <div class="skeuo-card stack-card" data-reveal data-spot>
           <div class="card-inner">
             <div class="stack-card-header">
               <div class="stack-icon-box">
@@ -242,7 +233,7 @@
         </div>
 
         <!-- Backend & APIs -->
-        <div class="skeuo-card stack-card">
+        <div class="skeuo-card stack-card" data-reveal data-spot>
           <div class="card-inner">
             <div class="stack-card-header">
               <div class="stack-icon-box">
@@ -265,7 +256,7 @@
         </div>
 
         <!-- AI, NLP & Security -->
-        <div class="skeuo-card stack-card">
+        <div class="skeuo-card stack-card" data-reveal data-spot>
           <div class="card-inner">
             <div class="stack-card-header">
               <div class="stack-icon-box">
@@ -291,30 +282,47 @@
 
     <!-- FEATURED PROJECTS SHOWCASE SECTION -->
     <section class="content-section" id="projects">
-      <div class="section-heading-centered">
-        <div class="skeuo-well section-badge">
-          <i class="fa-solid fa-folder-open"></i>
-          <span>CURATED REPOSITORIES</span>
-        </div>
+      <div class="section-heading-centered" data-reveal>
         <h2 class="section-title">Featured Projects</h2>
-        <div class="title-accent-line"></div>
         <p class="section-desc">Koleksi proyek pilihan dari pengembangan mobile, Machine Learning, backend, dan bot keamanan.</p>
       </div>
 
       <div class="projects-list">
 
-        <!-- 1. UNIDEMIC -->
-        <article class="skeuo-card project-card" data-category="mobile">
-          <div class="card-inner">
-            <div class="project-header">
-              <div class="project-status-wrap">
-                <span class="indicator-led led-green"></span>
-                <span class="project-badge">OPEN SOURCE COLLAB</span>
+        <!-- 1. UNIDEMIC (lead) -->
+        <article class="project-card project-card--lead" data-spot data-category="mobile" data-reveal data-tilt-max="8">
+          <div class="project-tilt">
+            <div class="project-stage" aria-hidden="true">
+              <div class="stage-mesh-wrap"><div class="stage-mesh mesh-soft"></div><div class="stage-mesh mesh-sharp"></div></div>
+              <div class="stage-scene scene-unidemic">
+                <div class="layer layer-back"><div class="sheet sheet-back">
+                  <div class="blk-col"><div class="blk" style="width:55%;height:11px"></div>
+                  <div class="blk" style="width:82%;height:9px"></div><div class="blk" style="width:68%;height:9px"></div>
+                  <div class="blk blk--cream" style="width:44%;height:9px"></div></div>
+                </div></div>
+                <div class="layer layer-mid"><div class="sheet sheet-mid">
+                  <div class="blk-col"><div class="blk" style="width:62%;height:11px"></div>
+                  <div class="blk" style="width:88%;height:9px"></div><div class="blk" style="width:74%;height:9px"></div>
+                  <div class="blk blk--brick" style="width:38%;height:9px"></div></div>
+                </div></div>
+                <div class="layer layer-front"><div class="sheet sheet--light sheet-front">
+                  <div class="blk-row" style="align-items:center">
+                    <div class="blk blk--brick" style="width:34px;height:12px;border-radius:99px"></div>
+                    <div class="blk" style="flex:1;height:11px"></div>
+                  </div>
+                  <div class="sched-grid">
+                    <div class="blk"></div><div class="blk blk--brick blk--tall"></div><div class="blk"></div>
+                    <div class="blk blk--cream"></div><div class="blk"></div>
+                    <div class="blk"></div><div class="blk blk--cream"></div><div class="blk"></div>
+                  </div>
+                </div></div>
               </div>
-              <span class="project-role-tag">Frontend &amp; Mobile Lead</span>
             </div>
-
-            <div class="project-body">
+            <div class="project-panel">
+              <div class="project-header">
+                <div class="project-status-wrap"><span class="project-badge">OPEN SOURCE COLLAB</span></div>
+                <span class="project-role-tag">Frontend &amp; Mobile Lead</span>
+              </div>
               <div class="project-title-row">
                 <h3 class="project-title">UniDemic</h3>
                 <span class="project-meta-label">@AruYQ &times; @rekis-0103</span>
@@ -323,78 +331,55 @@
               <p class="project-desc">
                 Platform produktivitas dan kolaborasi akademik open-source untuk mahasiswa. Mengintegrasikan manajemen perkuliahan multi-semester, jadwal mingguan dinamis, pelacakan IPK, sesi aman Laravel Sanctum, dan arsitektur mobile <em>offline-first</em>.
               </p>
-
               <div class="project-tech-chips">
-                <span class="chip">React Native</span>
-                <span class="chip">Expo SDK 57</span>
-                <span class="chip">TypeScript</span>
-                <span class="chip">Laravel 11</span>
-                <span class="chip">NativeWind</span>
+                <span class="chip">React Native</span><span class="chip">Expo SDK 57</span>
+                <span class="chip">TypeScript</span><span class="chip">Laravel 11</span><span class="chip">NativeWind</span>
               </div>
-            </div>
-
-            <div class="project-footer">
-              <a href="https://github.com/AruYQ/UniDemic" target="_blank" rel="noopener noreferrer"
-                class="skeuo-btn project-btn" title="View UniDemic on GitHub">
-                <span>Repository</span>
-                <i class="fa-brands fa-github"></i>
-              </a>
+              <div class="project-footer">
+                <a href="https://github.com/AruYQ/UniDemic" target="_blank" rel="noopener noreferrer"
+                  class="skeuo-btn project-btn" data-magnetic="6" title="View UniDemic on GitHub">
+                  <span>Repository</span><i class="fa-brands fa-github"></i>
+                </a>
+              </div>
             </div>
           </div>
         </article>
 
-        <!-- 2. AXONOTE -->
-        <article class="skeuo-card project-card" data-category="ml">
-          <div class="card-inner">
-            <div class="project-header">
-              <div class="project-status-wrap">
-                <span class="indicator-led led-teal"></span>
-                <span class="project-badge">ML &amp; NLP MONOREPO</span>
+        <!-- 2. JOBSHIELD AI (lead) -->
+        <article class="project-card project-card--lead" data-spot data-category="ai" data-reveal data-tilt-max="8">
+          <div class="project-tilt">
+            <div class="project-stage" aria-hidden="true">
+              <div class="stage-mesh-wrap"><div class="stage-mesh mesh-soft" style="--m1x:82%;--m1y:10%;--m2x:14%;--m2y:22%;--m3x:26%;--m3y:98%"></div><div class="stage-mesh mesh-sharp" style="--m1x:82%;--m1y:10%;--m2x:14%;--m2y:22%;--m3x:26%;--m3y:98%"></div></div>
+              <div class="stage-scene scene-jobshield">
+                <div class="layer layer-back"><div class="sheet post-panel">
+                  <div class="blk-col">
+                    <div class="blk" style="width:70%;height:13px"></div>
+                    <div class="blk" style="width:92%;height:9px"></div>
+                    <div class="blk" style="width:84%;height:9px"></div>
+                    <div class="blk blk--brick" style="width:100%;height:30px;border-radius:9px;opacity:.85"></div>
+                    <div class="blk" style="width:76%;height:9px"></div>
+                    <div class="blk" style="width:58%;height:9px"></div>
+                  </div>
+                </div></div>
+                <div class="layer layer-mid"><div class="shield-wrap">
+                  <svg viewBox="0 0 100 116" role="presentation">
+                    <path d="M50 4 L88 16 V52 C88 82 72 100 50 112 C28 100 12 82 12 52 V16 Z" fill="var(--shield-fill)"/>
+                    <path d="M50 13 L79 22 V52 C79 76 66 91 50 101 C34 91 21 76 21 52 V22 Z" fill="var(--shield-inner)"/>
+                    <ellipse cx="36" cy="34" rx="15" ry="24" fill="rgba(255,255,255,.12)" transform="rotate(-14 36 34)"/>
+                    <polygon points="35,58 45,68 67,42 73,48 45,79 29,64" fill="rgba(255,250,244,.92)"/>
+                  </svg>
+                </div></div>
+                <div class="layer layer-front"><div class="sheet sheet--light score-badge">
+                  <div class="blk" style="width:52%;height:9px;margin-bottom:9px"></div>
+                  <div class="score-bar"><i></i></div>
+                </div></div>
               </div>
-              <span class="project-role-tag">Co-Creator &amp; Contributor</span>
             </div>
-
-            <div class="project-body">
-              <div class="project-title-row">
-                <h3 class="project-title">Axonote</h3>
-                <span class="project-meta-label">@rekis-0103 &times; @AruYQ</span>
+            <div class="project-panel">
+              <div class="project-header">
+                <div class="project-status-wrap"><span class="project-badge">AI CYBER DEFENSE</span></div>
+                <span class="project-role-tag">Core Engine &amp; AI Lead</span>
               </div>
-              <p class="project-subtitle">Study Notebook &amp; ML-Powered Summary/Quiz Generator</p>
-              <p class="project-desc">
-                Platform belajar cerdas berbasis monorepo yang memproses materi kuliah (PDF, DOCX, PPTX) menjadi ringkasan teks otomatis, kata kunci topik, dan generator kuis pilihan ganda interaktif menggunakan teknik classic Machine Learning/NLP (TextRank) tanpa ketergantungan API berbayar.
-              </p>
-
-              <div class="project-tech-chips">
-                <span class="chip">Next.js</span>
-                <span class="chip">FastAPI</span>
-                <span class="chip">Python Worker</span>
-                <span class="chip">TextRank NLP</span>
-                <span class="chip">MySQL</span>
-              </div>
-            </div>
-
-            <div class="project-footer">
-              <a href="https://github.com/rekis-0103/Axonote" target="_blank" rel="noopener noreferrer"
-                class="skeuo-btn project-btn" title="View Axonote on GitHub">
-                <span>Repository</span>
-                <i class="fa-solid fa-arrow-up-right-from-square"></i>
-              </a>
-            </div>
-          </div>
-        </article>
-
-        <!-- 3. JOBSHIELD AI -->
-        <article class="skeuo-card project-card" data-category="ai">
-          <div class="card-inner">
-            <div class="project-header">
-              <div class="project-status-wrap">
-                <span class="indicator-led led-crimson"></span>
-                <span class="project-badge">AI CYBER DEFENSE</span>
-              </div>
-              <span class="project-role-tag">Core Engine &amp; AI Lead</span>
-            </div>
-
-            <div class="project-body">
               <div class="project-title-row">
                 <h3 class="project-title">JobShield AI</h3>
                 <span class="project-meta-label">@AruYQ &times; @ataya</span>
@@ -403,124 +388,111 @@
               <p class="project-desc">
                 Aplikasi cerdas untuk mendeteksi indikasi penipuan lowongan pekerjaan melalui teks, tautan, maupun screenshot. Dilengkapi privacy scrubbing (sensor NIK &amp; kontak pribadi), deterministic scoring rules, OCR lokal via Tesseract, dan multi-provider LLM resilience.
               </p>
-
               <div class="project-tech-chips">
-                <span class="chip">Python 3.12</span>
-                <span class="chip">FastAPI</span>
-                <span class="chip">React Vite</span>
-                <span class="chip">Tesseract OCR</span>
-                <span class="chip">Gemini / Groq</span>
+                <span class="chip">Python 3.12</span><span class="chip">FastAPI</span>
+                <span class="chip">React Vite</span><span class="chip">Tesseract OCR</span><span class="chip">Gemini / Groq</span>
               </div>
-            </div>
-
-            <div class="project-footer">
-              <a href="https://github.com/AruYQ/JobShield-Ai" target="_blank" rel="noopener noreferrer"
-                class="skeuo-btn project-btn" title="View JobShield AI on GitHub">
-                <span>Repository</span>
-                <i class="fa-brands fa-github"></i>
-              </a>
+              <div class="project-footer">
+                <a href="https://github.com/AruYQ/JobShield-Ai" target="_blank" rel="noopener noreferrer"
+                  class="skeuo-btn project-btn" data-magnetic="6" title="View JobShield AI on GitHub">
+                  <span>Repository</span><i class="fa-brands fa-github"></i>
+                </a>
+              </div>
             </div>
           </div>
         </article>
 
-        <!-- 4. ARU THE BOT (YAO GUANG) -->
-        <article class="skeuo-card project-card" data-category="bot">
-          <div class="card-inner">
-            <div class="project-header">
-              <div class="project-status-wrap">
-                <span class="indicator-led led-purple"></span>
-                <span class="project-badge">COMMUNITY SECURITY</span>
-              </div>
-              <span class="project-role-tag">Solo Developer</span>
-            </div>
+        <!-- Supporting work: open archive rows, deliberately not cards -->
+        <div class="project-archive">
+          <h3 class="archive-label">MORE WORK</h3>
 
-            <div class="project-body">
+          <article class="project-row" data-spot data-category="ml" data-reveal>
+            <span class="project-index" aria-hidden="true">03</span>
+            <div class="row-main">
+              <p class="row-badge-label">ML &amp; NLP MONOREPO</p>
               <div class="project-title-row">
-                <h3 class="project-title">aru-the-bot (Yao Guang)</h3>
+                <h4 class="project-title">Axonote</h4>
+                <span class="project-meta-label">@rekis-0103 &times; @AruYQ</span>
+              </div>
+              <p class="project-subtitle">Study Notebook &amp; ML-Powered Summary/Quiz Generator</p>
+              <p class="project-desc">
+                Platform belajar yang memproses materi kuliah (PDF, DOCX, PPTX) menjadi ringkasan otomatis, kata kunci topik, dan kuis pilihan ganda interaktif dengan classic Machine Learning/NLP (TextRank), tanpa ketergantungan API berbayar.
+              </p>
+              <p class="row-meta">
+                <span class="row-role">Co-Creator &amp; Contributor</span>
+                <span class="meta-sep" aria-hidden="true">&middot;</span>
+                <span class="row-stack">Next.js &middot; FastAPI &middot; Python Worker &middot; TextRank NLP &middot; MySQL</span>
+              </p>
+            </div>
+            <a href="https://github.com/rekis-0103/Axonote" target="_blank" rel="noopener noreferrer"
+              class="row-repo" data-magnetic="5" title="View Axonote on GitHub">
+              <span>Repository</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            </a>
+          </article>
+
+          <article class="project-row" data-spot data-category="bot" data-reveal>
+            <span class="project-index" aria-hidden="true">04</span>
+            <div class="row-main">
+              <p class="row-badge-label">COMMUNITY SECURITY</p>
+              <div class="project-title-row">
+                <h4 class="project-title">aru-the-bot (Yao Guang)</h4>
                 <span class="project-meta-label">@AruYQ</span>
               </div>
               <p class="project-subtitle">Advanced Discord Security, Anti-Raid &amp; Moderation Bot</p>
               <p class="project-desc">
-                Bot keamanan Discord lengkap dengan proteksi anggota baru 24 jam, deteksi anti-raid lonjakan member, pencegahan phishing/scam link secara real-time, eskalasi sanksi bertingkat otomatis, serta logging audit keamanan yang siap jalan 24/7 di cloud.
+                Bot keamanan Discord dengan proteksi anggota baru 24 jam, deteksi anti-raid dan phishing/scam link secara real-time, eskalasi sanksi bertingkat otomatis, serta logging audit yang siap jalan 24/7 di cloud.
               </p>
-
-              <div class="project-tech-chips">
-                <span class="chip">JavaScript</span>
-                <span class="chip">Node.js</span>
-                <span class="chip">Discord.js</span>
-                <span class="chip">PM2</span>
-                <span class="chip">Cloud Deployment</span>
-              </div>
+              <p class="row-meta">
+                <span class="row-role">Solo Developer</span>
+                <span class="meta-sep" aria-hidden="true">&middot;</span>
+                <span class="row-stack">JavaScript &middot; Node.js &middot; Discord.js &middot; PM2 &middot; Cloud Deployment</span>
+              </p>
             </div>
+            <a href="https://github.com/AruYQ/aru-the-bot" target="_blank" rel="noopener noreferrer"
+              class="row-repo" data-magnetic="5" title="View aru-the-bot on GitHub">
+              <span>Repository</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            </a>
+          </article>
 
-            <div class="project-footer">
-              <a href="https://github.com/AruYQ/aru-the-bot" target="_blank" rel="noopener noreferrer"
-                class="skeuo-btn project-btn" title="View aru-the-bot on GitHub">
-                <span>Repository</span>
-                <i class="fa-brands fa-github"></i>
-              </a>
-            </div>
-          </div>
-        </article>
-
-        <!-- 5. WMS -->
-        <article class="skeuo-card project-card" data-category="backend">
-          <div class="card-inner">
-            <div class="project-header">
-              <div class="project-status-wrap">
-                <span class="indicator-led led-blue"></span>
-                <span class="project-badge">ENTERPRISE SYSTEM</span>
-              </div>
-              <span class="project-role-tag">Fullstack .NET Developer</span>
-            </div>
-
-            <div class="project-body">
+          <article class="project-row" data-spot data-category="backend" data-reveal>
+            <span class="project-index" aria-hidden="true">05</span>
+            <div class="row-main">
+              <p class="row-badge-label">ENTERPRISE SYSTEM</p>
               <div class="project-title-row">
-                <h3 class="project-title">Warehouse Management System (WMS)</h3>
+                <h4 class="project-title">Warehouse Management System (WMS)</h4>
                 <span class="project-meta-label">@AruYQ</span>
               </div>
               <p class="project-subtitle">Enterprise Logistics &amp; Stock Control MVC Platform</p>
               <p class="project-desc">
-                Sistem manajemen pergudangan tingkat lanjut untuk operasional logistik, pelacakan arus barang masuk/keluar, manajemen kuantitas stok otomatis, serta otorisasi hak akses bertingkat berbasis role-based access control.
+                Sistem manajemen pergudangan untuk operasional logistik: pelacakan arus barang masuk/keluar, manajemen kuantitas stok otomatis, dan otorisasi bertingkat berbasis role-based access control.
               </p>
-
-              <div class="project-tech-chips">
-                <span class="chip">ASP.NET Core MVC 8.0</span>
-                <span class="chip">C#</span>
-                <span class="chip">SQL Server</span>
-                <span class="chip">Entity Framework Core</span>
-              </div>
+              <p class="row-meta">
+                <span class="row-role">Fullstack .NET Developer</span>
+                <span class="meta-sep" aria-hidden="true">&middot;</span>
+                <span class="row-stack">ASP.NET Core MVC 8.0 &middot; C# &middot; SQL Server &middot; Entity Framework Core</span>
+              </p>
             </div>
-
-            <div class="project-footer">
-              <a href="https://github.com/AruYQ/WMS" target="_blank" rel="noopener noreferrer"
-                class="skeuo-btn project-btn" title="View WMS on GitHub">
-                <span>Repository</span>
-                <i class="fa-brands fa-github"></i>
-              </a>
-            </div>
-          </div>
-        </article>
+            <a href="https://github.com/AruYQ/WMS" target="_blank" rel="noopener noreferrer"
+              class="row-repo" data-magnetic="5" title="View WMS on GitHub">
+              <span>Repository</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            </a>
+          </article>
+        </div>
 
       </div>
     </section>
 
     <!-- REACH ME / CHANNELS SECTION (Symmetrical 4-Card Grid) -->
     <section class="content-section" id="reach-me">
-      <div class="section-heading-centered">
-        <div class="skeuo-well section-badge">
-          <i class="fa-solid fa-tower-broadcast"></i>
-          <span>COMMUNICATION CHANNELS</span>
-        </div>
+      <div class="section-heading-centered" data-reveal>
         <h2 class="section-title">Connect With Me</h2>
-        <div class="title-accent-line"></div>
         <p class="section-desc">Reach out through direct messaging, code repositories, or gaming profiles.</p>
       </div>
 
       <div class="channels-list">
 
         <!-- DISCORD -->
-        <div class="skeuo-card channel-row" id="discordRow" data-channel="discord" role="button" tabindex="0"
+        <div class="skeuo-card channel-row" data-spot data-reveal id="discordRow" data-channel="discord" data-magnetic="3" role="button" tabindex="0"
           title="Click to copy Discord Tag">
           <div class="row-left">
             <div class="row-icon-box discord-box">
@@ -544,7 +516,7 @@
 
         <!-- INSTAGRAM -->
         <a href="https://instagram.com/dust.pth" target="_blank" rel="noopener noreferrer"
-          class="skeuo-card channel-row" data-channel="instagram" title="Open Instagram Profile">
+          class="skeuo-card channel-row" data-spot data-reveal data-channel="instagram" title="Open Instagram Profile">
           <div class="row-left">
             <div class="row-icon-box insta-box">
               <i class="fa-brands fa-instagram"></i>
@@ -566,7 +538,7 @@
         </a>
 
         <!-- GITHUB -->
-        <a href="https://github.com/AruYQ" target="_blank" rel="noopener noreferrer" class="skeuo-card channel-row"
+        <a href="https://github.com/AruYQ" target="_blank" rel="noopener noreferrer" class="skeuo-card channel-row" data-spot data-reveal
           data-channel="github" title="Explore GitHub Repositories">
           <div class="row-left">
             <div class="row-icon-box github-box">
@@ -590,7 +562,7 @@
 
         <!-- STEAM -->
         <a href="https://steamcommunity.com/profiles/76561199083871960/" target="_blank" rel="noopener noreferrer"
-          class="skeuo-card channel-row" data-channel="steam" title="Open Steam Profile">
+          class="skeuo-card channel-row" data-spot data-reveal data-channel="steam" title="Open Steam Profile">
           <div class="row-left">
             <div class="row-icon-box steam-box">
               <i class="fa-brands fa-steam"></i>
@@ -623,28 +595,57 @@
     <span id="toastMessage">Copied to clipboard!</span>
   </div>
 
-  <!-- Floating glass navbar: pill above the bottom edge, LED = current section.
-        Labels follow the live site: About=#about, Stack=#stack,
-        Projects=#projects, Channels=#reach-me. -->
+  <!-- Mobile only (<=768px): Apple-style glass top bar + sidebar drawer.
+       Hidden on desktop, where the floating glass navbar below rules. -->
+  <header class="mobile-topbar">
+    <a href="#hero" class="topbar-brand" aria-label="dust.pth — back to top">dust<span>.pth</span></a>
+    <button class="topbar-burger" id="drawerToggleBtn" type="button" aria-label="Open menu"
+      aria-expanded="false" aria-controls="mobileDrawer">
+      <i aria-hidden="true"></i><i aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true" inert>
+    <nav class="drawer-links" aria-label="Menu">
+      <a href="#about" class="nav-link" data-nav="about">About</a>
+      <a href="#stack" class="nav-link" data-nav="stack">Stack</a>
+      <a href="#projects" class="nav-link" data-nav="projects">Projects</a>
+      <a href="#reach-me" class="nav-link" data-nav="reach-me">Channels</a>
+    </nav>
+    <div class="drawer-controls">
+      <button class="drawer-control" id="drawerThemeBtn" type="button" aria-pressed="false"
+        aria-label="Toggle theme palette">
+        <i class="fa-solid fa-palette" aria-hidden="true"></i>
+        <span class="dc-text"><span class="dc-label">THEME</span><span class="dc-value" id="drawerThemeValue">Obsidian</span></span>
+      </button>
+      <button class="drawer-control" id="drawerSoundBtn" type="button" aria-pressed="true"
+        aria-label="Toggle sound effects">
+        <i class="fa-solid fa-volume-high" id="drawerSoundIcon" aria-hidden="true"></i>
+        <span class="dc-text"><span class="dc-label">SOUND</span><span class="dc-value" id="drawerSoundValue">On</span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Floating glass navbar: pill above the bottom edge; active section is a filled pill.
+       Labels follow the live site: About=#about, Stack=#stack,
+       Projects=#projects, Channels=#reach-me. -->
   <nav class="bottom-nav" aria-label="Main navigation">
     <div class="nav-container">
 
       <div class="nav-links-deck">
-        <a href="#about" class="nav-link" data-nav="about"><span class="nav-led" aria-hidden="true"></span>About</a>
-        <a href="#stack" class="nav-link" data-nav="stack"><span class="nav-led" aria-hidden="true"></span>Stack</a>
-        <a href="#projects" class="nav-link" data-nav="projects"><span class="nav-led" aria-hidden="true"></span>Projects</a>
-        <a href="#reach-me" class="nav-link" data-nav="reach-me"><span class="nav-led" aria-hidden="true"></span>Channels</a>
+        <a href="#about" class="nav-link" data-magnetic="3" data-nav="about">About</a>
+        <a href="#stack" class="nav-link" data-magnetic="3" data-nav="stack">Stack</a>
+        <a href="#projects" class="nav-link" data-magnetic="3" data-nav="projects">Projects</a>
+        <a href="#reach-me" class="nav-link" data-magnetic="3" data-nav="reach-me">Channels</a>
       </div>
 
-      <div class="nav-divider" aria-hidden="true"></div>
-
       <div class="nav-controls">
-        <button class="skeuo-icon-btn" id="soundToggleBtn" aria-label="Toggle Sound Effects"
+        <button class="skeuo-icon-btn" data-magnetic="4" id="soundToggleBtn" aria-label="Toggle Sound Effects"
           aria-pressed="true" title="Tactile Haptic Sound">
           <i class="fa-solid fa-volume-high"></i>
         </button>
 
-        <button class="skeuo-icon-btn" id="themeToggleBtn" aria-label="Toggle Theme Palette"
+        <button class="skeuo-icon-btn" data-magnetic="4" id="themeToggleBtn" aria-label="Toggle Theme Palette"
           aria-pressed="false" title="Toggle Palette Style">
           <i class="fa-solid fa-palette"></i>
         </button>
@@ -657,6 +658,8 @@
   </footer>
 
   <script src="script.js"></script>
+
+
 </body>
 
 </html>
