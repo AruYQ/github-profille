@@ -30,15 +30,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..900&family=IBM+Plex+Mono:wght@500;600&display=swap"
     rel="stylesheet" />
 
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <!-- Font Awesome Vector Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
     integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
     crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-  <link rel="stylesheet" href="style.css?v=20261214-2" />
+  <link rel="stylesheet" href="style.css?v=20261214-rust1" />
 </head>
 
 <body data-theme="dark" style="background-color:#16171a">
@@ -47,6 +48,7 @@
 
     <!-- HERO SECTION / CENTRAL CONSOLE DECK -->
     <section class="hero-section" id="hero">
+      <div class="hero-ambient" aria-hidden="true"><div class="hero-mesh"></div><canvas id="dustCanvas"></canvas></div>
       <div class="skeuo-card hero-card" data-spot>
         <div class="card-inner">
 
@@ -59,11 +61,11 @@
 
           <!-- Symmetrical Centered Avatar Emblem -->
           <div class="avatar-container">
-            <div class="avatar-stage">
+            <div class="avatar-stage" id="avatarPlay" role="button" tabindex="0" aria-label="Play a dust burst">
               <div class="avatar-well">
                 <div class="avatar-disc">
                   <div class="avatar-mask">
-                    <img src="image.jpg" alt="Profile Dustin" class="avatar-image" />
+                    <img src="image.jpg" alt="Profile Dustin" class="avatar-image" draggable="false" width="384" height="384" decoding="async" fetchpriority="high" />
                     <span class="avatar-specular" aria-hidden="true"></span>
                     <span class="avatar-shade" aria-hidden="true"></span>
                   </div>
@@ -201,12 +203,15 @@
       </div>
     </section>
 
+    <div class="marquee" aria-hidden="true"><div class="marquee-track" id="marqueeTrack"><span>Mobile &middot; Backend &middot; Machine Learning &middot; Tactile UI &middot; Open for collaboration &middot; dust.pth &middot;&nbsp;</span><span>Mobile &middot; Backend &middot; Machine Learning &middot; Tactile UI &middot; Open for collaboration &middot; dust.pth &middot;&nbsp;</span></div></div>
+
     <!-- TECHNICAL STACK DECK SECTION -->
     <section class="content-section" id="stack">
       <div class="section-heading-centered" data-reveal>
         <h2 class="section-title">Tech Stack &amp; Tools</h2>
         <p class="section-desc">Peralatan dan teknologi yang saya gunakan dalam membangun solusi digital.</p>
       </div>
+      <div class="chip-controls"><button class="chip-control-btn" id="chipToggleBtn" type="button">Drop chips</button><span class="chip-hint">Skill chips drop &amp; pile — drag &amp; throw them</span></div>
 
       <div class="stack-grid">
         <!-- Mobile & Client -->
@@ -362,7 +367,7 @@
                   </div>
                 </div></div>
                 <div class="layer layer-mid"><div class="shield-wrap">
-                  <svg viewBox="0 0 100 116" width="150" height="174" role="presentation">
+                  <svg viewBox="0 0 100 116" role="presentation">
                     <path d="M50 4 L88 16 V52 C88 82 72 100 50 112 C28 100 12 82 12 52 V16 Z" fill="var(--shield-fill)"/>
                     <path d="M50 13 L79 22 V52 C79 76 66 91 50 101 C34 91 21 76 21 52 V22 Z" fill="var(--shield-inner)"/>
                     <ellipse cx="36" cy="34" rx="15" ry="24" fill="rgba(255,255,255,.12)" transform="rotate(-14 36 34)"/>
@@ -589,6 +594,8 @@
 
   </main>
 
+  <div class="row-preview" id="rowPreview" aria-hidden="true"><div class="rp-scene"><span class="rp-sheet rp-sheet-a"></span><span class="rp-sheet rp-sheet-b"></span><span class="rp-dot"></span></div><p class="rp-title"></p><p class="rp-role"></p><p class="rp-stack"></p></div>
+
   <!-- Interactive Tactile Toast Notification -->
   <div class="skeuo-toast" id="toastNotification" role="alert" aria-live="polite">
     <i class="fa-solid fa-check"></i>
@@ -631,12 +638,13 @@
        Projects=#projects, Channels=#reach-me. -->
   <nav class="bottom-nav" aria-label="Main navigation">
     <div class="nav-container">
+      <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
 
       <div class="nav-links-deck">
-        <a href="#about" class="nav-link" data-magnetic="3" data-nav="about">About</a>
-        <a href="#stack" class="nav-link" data-magnetic="3" data-nav="stack">Stack</a>
-        <a href="#projects" class="nav-link" data-magnetic="3" data-nav="projects">Projects</a>
-        <a href="#reach-me" class="nav-link" data-magnetic="3" data-nav="reach-me">Channels</a>
+        <a href="#about" class="nav-link" data-nav="about">About</a>
+        <a href="#stack" class="nav-link" data-nav="stack">Stack</a>
+        <a href="#projects" class="nav-link" data-nav="projects">Projects</a>
+        <a href="#reach-me" class="nav-link" data-nav="reach-me">Channels</a>
       </div>
 
       <div class="nav-controls">
@@ -654,12 +662,20 @@
   </nav>
 
   <footer class="site-footer">
+    <p class="footer-mark">dust<span>.pth</span></p>
     <p>&copy; 2026 Dustin (AruYQ / dust.pth) &bull; Designed with precision skeuomorphism &amp; crafted with care.</p>
+    <a href="#hero" class="footer-top skeuo-pill" aria-label="Back to top">
+      <i class="fa-solid fa-chevron-up" aria-hidden="true"></i><span>Back to top</span>
+    </a>
   </footer>
 
-  <script src="script.js?v=20261214-2"></script>
+  
+  
 
 
+
+
+  <script src="script.js?v=20261214-rust1"></script>
 </body>
 
 </html>

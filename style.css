@@ -4,13 +4,13 @@
 :root{
   --bg:#16171a; --surface:#1d1e23; --surface-hover:#212228; --well:#141519;
   --text:#ece9e4; --secondary:#aaa69e; --muted:#97938b;
-  --accent:#e06576; --accent-strong:#d95768; --accent-tint:rgba(217,87,104,.14);
+  --accent:#e87385; --accent-strong:#d95768; --accent-tint:rgba(217,87,104,.14);
   --raised:10px 12px 24px rgba(0,0,0,.42),-6px -6px 16px rgba(255,255,255,.025);
   --raised-hover:14px 16px 32px rgba(0,0,0,.5),-8px -8px 20px rgba(255,255,255,.03);
   --btn-shadow:5px 6px 12px rgba(0,0,0,.45),-4px -4px 10px rgba(255,255,255,.03);
   --inset:inset 3px 3px 7px rgba(0,0,0,.5),inset -2px -2px 6px rgba(255,255,255,.03);
   --pressed:inset 3px 3px 7px rgba(0,0,0,.6),inset -2px -2px 5px rgba(255,255,255,.025);
-  --glass-bg:rgba(29,30,35,.74); --glass-active:rgba(255,255,255,.1);
+  --glass-bg:rgba(29,30,35,.82); --glass-active:rgba(255,255,255,.1);
   --glass-hover:rgba(255,255,255,.06); --nav-label:#b3afa6;
   --glass-shadow:0 16px 40px rgba(0,0,0,.45);
   --spot:rgba(243,234,222,.10); --hero-sheen:rgba(243,234,222,.055); --edge-sheen:rgba(217,87,104,.16);
@@ -32,7 +32,7 @@ body[data-theme="braun"]{
   --btn-shadow:5px 6px 12px rgba(122,117,106,.42),-4px -4px 10px rgba(255,255,255,.7);
   --inset:inset 3px 3px 7px rgba(122,117,106,.45),inset -2px -2px 6px rgba(255,255,255,.7);
   --pressed:inset 3px 3px 7px rgba(122,117,106,.55),inset -2px -2px 5px rgba(255,255,255,.65);
-  --glass-bg:rgba(222,219,212,.74); --glass-active:rgba(255,255,255,.55);
+  --glass-bg:rgba(222,219,212,.82); --glass-active:rgba(255,255,255,.55);
   --glass-hover:rgba(255,255,255,.35); --nav-label:#504c45;
   --glass-shadow:0 16px 38px rgba(110,105,95,.35);
   --spot:rgba(243,234,222,.10); --hero-sheen:rgba(255,255,255,.06); --edge-sheen:rgba(166,43,58,.16);
@@ -94,8 +94,8 @@ body{font-family:var(--font-main);background-color:var(--bg);color:var(--text);
 .hero-section{min-height:calc(100vh - 130px);display:flex;flex-direction:column;justify-content:center;
   align-items:center;padding:24px 0 20px;position:relative}
 .hero-card{width:100%;max-width:640px;padding:40px 36px 38px;text-align:center;margin:0 auto}
-.card-meta-bar{display:flex;justify-content:center;width:100%;margin-bottom:24px}
-.meta-pill{display:inline-flex;align-items:center;width:fit-content;margin-inline:auto;padding:6px 16px;border-radius:9999px;
+.card-meta-bar{display:flex;justify-content:center;margin-bottom:24px}
+.meta-pill{display:inline-flex;align-items:center;padding:6px 16px;border-radius:9999px;
   font-family:var(--font-mono);font-size:.72rem;font-weight:500;letter-spacing:.06em;color:var(--secondary)}
 /* hero avatar as one physical object: Apple-TV-style layered avatar
    (concave well, bezel disc, masked image shifting against the tilt,
@@ -351,10 +351,10 @@ html{overflow-x:clip}
 /* JobShield AI: glass shield sliding off the post panel */
 .scene-jobshield .post-panel{width:196px;height:206px;padding:17px;
   transform:translate(calc(var(--spread)*-26px),calc(var(--spread)*4px)) rotate(-2deg)}
-.scene-jobshield .shield-wrap{width:150px;height:174px;max-width:150px;max-height:174px;flex:none;
+.scene-jobshield .shield-wrap{width:150px;height:174px;
   transform:translate(calc(14px + var(--spread)*40px),calc(var(--spread)*-8px)) rotate(calc(var(--spread)*3deg));
   filter:drop-shadow(0 20px 26px rgb(var(--shadow-rgb)/.4))}
-.scene-jobshield .shield-wrap svg{width:100%;height:100%;max-width:150px;max-height:174px;display:block}
+.scene-jobshield .shield-wrap svg{width:100%;height:100%;display:block}
 .scene-jobshield .score-badge{width:118px;padding:12px 13px;border-radius:14px;
   transform:translate(calc(-58px - var(--spread)*16px),calc(64px + var(--spread)*8px))}
 .score-bar{height:7px;border-radius:99px;background:var(--scene-line);overflow:hidden}
@@ -783,4 +783,436 @@ html{overflow-x:clip}
   .mobile-drawer,.mobile-drawer .nav-link,.drawer-controls{opacity:1;transform:none}
   .mobile-drawer{visibility:hidden}
   .mobile-drawer.is-open{visibility:visible}
+}
+
+/* ---- polish pass: same morphism, finer detail. One light direction
+   (top-left) across avatar, sheets, panels, wells; spacing rhythm and
+   type hierarchy tightened; press states physical and consistent;
+   spotlight stays small and neutral; no LED, no decorative stroke. ---- */
+::selection{background:var(--accent-tint);color:var(--text)}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--surface-hover);border-radius:99px;
+  border:3px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:var(--well)}
+
+/* type: balanced headings, no orphan words, tabular figures */
+.hero-title,.section-title,.about-card-title,.project-title,.stack-cat-title{
+  text-wrap:balance}
+.section-desc,.about-text,.exp-desc,.project-desc,.row-desc{text-wrap:pretty}
+.stat-value,.project-index,.exp-bullet,.mono-label,.project-badge,
+.row-badge-label,.row-handle,.project-meta-label{font-variant-numeric:tabular-nums}
+.hero-title{letter-spacing:-.022em}
+.section-title{letter-spacing:-.028em}
+.hero-role{letter-spacing:.002em}
+.stat-label{letter-spacing:.01em}
+
+/* hero settles in once, from a readable state like every reveal */
+.hero-card{animation:hero-in .75s cubic-bezier(.16,1,.3,1) backwards}
+@keyframes hero-in{
+  from{opacity:.35;transform:translateY(16px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.scroll-down-hint{animation:hero-in .75s cubic-bezier(.16,1,.3,1) .18s backwards}
+
+/* scene depth: vignette + top inner shade on the stage, a top-edge
+   highlight on every sheet, sheen across the glass panel — all from
+   the same top-left light as the avatar specular */
+:root{--stage-vignette:rgba(0,0,0,.20);--sheet-hi:rgba(255,255,255,.08)}
+body[data-theme="braun"]{--stage-vignette:rgba(90,85,75,.16);--sheet-hi:rgba(255,255,255,.55)}
+.project-stage::after{content:"";position:absolute;inset:0;border-radius:inherit;
+  pointer-events:none;z-index:2;
+  background:
+    linear-gradient(180deg,rgba(0,0,0,.14),transparent 64px),
+    radial-gradient(125% 95% at 50% 40%,transparent 56%,var(--stage-vignette))}
+.sheet{box-shadow:0 18px 34px rgb(var(--shadow-rgb)/.38),0 4px 10px rgb(var(--shadow-rgb)/.22),
+  inset 0 1px 0 var(--sheet-hi)}
+.project-card .project-panel{
+  background-image:linear-gradient(180deg,rgba(255,255,255,.05),transparent 42%)}
+body[data-theme="braun"] .project-card .project-panel{
+  background-image:linear-gradient(180deg,rgba(255,255,255,.35),transparent 42%)}
+.score-badge{box-shadow:0 16px 30px rgb(var(--shadow-rgb)/.34),inset 0 1px 0 var(--sheet-hi)}
+
+/* physical press, one language everywhere; hover lift only where a
+   real pointer hovers, so taps never leave a card stuck raised */
+.skeuo-btn:active{transform:translateY(1px) scale(.985)}
+.channel-row:active{transform:translateY(0) scale(.992)}
+.row-repo:active{opacity:.65}
+.scroll-down-hint:active{transform:translateY(2px) scale(.98)}
+.topbar-brand:active{opacity:.6}
+@media (hover:none){
+  .skeuo-card:hover,.channel-row:hover{transform:none}
+  .project-row:hover .project-title{transform:none}
+}
+
+/* about / stack: milestone numbers and labels wake with the row */
+.exp-bullet{transition:color .3s ease}
+@media (hover:hover){
+  .experience-item:hover .exp-bullet{color:var(--accent)}
+  .stack-card:hover .mono-label{color:var(--accent)}
+}
+.stack-card .mono-label{transition:color .3s ease}
+
+/* channels: arrow seated in a sunken well, glyph travels inside it */
+.row-arrow{width:34px;height:34px;border-radius:50%;background:var(--well);
+  box-shadow:var(--icon-well-sm),var(--icon-lip);
+  display:flex;align-items:center;justify-content:center;font-size:.78rem}
+.row-arrow i{transition:transform .35s cubic-bezier(.16,1,.3,1),color .25s ease;
+  text-shadow:0 1px 2px var(--glyph-contact)}
+.channel-row:hover .row-arrow{transform:none}
+@media (hover:hover){
+  .channel-row:hover .row-arrow i{transform:translateX(2.5px);color:var(--accent)}
+}
+.channel-row:active .row-arrow i{transform:translateX(1px) scale(.92)}
+
+/* footer: wordmark, line, quiet way back up */
+.site-footer{display:flex;flex-direction:column;align-items:center;gap:10px}
+.footer-mark{font-size:1.28rem;font-weight:730;letter-spacing:-.02em;color:var(--text);line-height:1}
+.footer-mark span{color:var(--accent-strong)}
+.footer-top,.footer-top:link,.footer-top:visited{gap:8px;padding:9px 18px;margin-top:8px;
+  min-height:44px;color:var(--muted);font-size:.87rem;font-weight:600}
+.footer-top i{font-size:.68rem;transition:transform .35s cubic-bezier(.16,1,.3,1)}
+@media (hover:hover){
+  .footer-top:hover{color:var(--accent)}
+  .footer-top:hover i{transform:translateY(-2px)}
+}
+.footer-top:active{transform:scale(.97)}
+
+/* desktop rhythm: more air between movements, hero a touch grander */
+@media (min-width:769px){
+  .content-section{padding:78px 0 36px}
+  .reach-section{padding:64px 0 44px}
+  .section-heading-centered{margin-bottom:46px}
+  .hero-card{padding:46px 40px 42px}
+  .card-meta-bar{margin-bottom:28px}
+  .avatar-container{margin-bottom:16px}
+  .hero-stats{margin-top:40px;gap:60px}
+  .stat-value{font-size:1.62rem}
+  .about-card,.experience-card{padding:32px 30px}
+  .stack-card{padding:28px 26px}
+  .channels-list{max-width:680px;gap:16px}
+  .project-archive{margin-top:34px}
+  .project-row{padding:34px 8px}
+}
+
+/* mobile: drawer numbers in the portfolio's mono voice, finer rhythm */
+@media (max-width:768px){
+  .mobile-drawer .nav-link{gap:16px}
+  .mobile-drawer .nav-link::before{font-family:var(--font-mono);font-size:.74rem;
+    font-weight:500;letter-spacing:.06em;color:var(--muted);min-width:26px}
+  .mobile-drawer .nav-link:nth-child(1)::before{content:"01"}
+  .mobile-drawer .nav-link:nth-child(2)::before{content:"02"}
+  .mobile-drawer .nav-link:nth-child(3)::before{content:"03"}
+  .mobile-drawer .nav-link:nth-child(4)::before{content:"04"}
+  .mobile-drawer .nav-link.active::before{color:var(--accent)}
+  .row-arrow{width:32px;height:32px}
+  .content-section{padding:56px 0 26px}
+  .footer-mark{font-size:1.18rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .hero-card,.scroll-down-hint{animation:none}
+}
+
+/* ---- alive pass: interaction turned up, same morphism. Springs and
+   parallax live in the shared rAF loop; this layer deepens every
+   response — bigger layer separation, livelier lifts, a sliding nav
+   indicator, circular theme reveal. Spotlight stays small/neutral,
+   name stays flat, no LED, no stroke, cursor stays the browser's. ---- */
+
+/* scroll entrances: deeper stagger travel, still fail-safe visible */
+[data-reveal]{--rv-y:30px}
+.section-heading-centered[data-reveal]{--rv-y:18px}
+.project-card[data-reveal]{--rv-y:38px;--rv-rx:6deg}
+.channel-row[data-reveal]{--rv-x:22px}
+[data-reveal].is-in{animation-duration:.82s}
+@keyframes reveal-in{
+  from{opacity:.35;transform:translate(var(--rv-x),var(--rv-y)) rotateX(var(--rv-rx)) scale(.985)}
+  to{opacity:1;transform:translate(0,0) rotateX(0deg) scale(1)}
+}
+.stage-scene{will-change:transform}
+
+/* hero: avatar answers the pointer harder, idle float breathes */
+.avatar-stage{animation-duration:5s}
+@keyframes avatar-float{
+  0%,100%{transform:translateY(0) rotate(-.7deg)}
+  50%{transform:translateY(-5px) rotate(.7deg)}
+}
+.avatar-well{transition:scale .45s cubic-bezier(.34,1.45,.64,1);
+  transform:rotateX(calc(var(--hy,0)*-10deg)) rotateY(calc(var(--hx,0)*10deg));
+  box-shadow:calc(var(--hx,0)*-24px) calc(20px + var(--hy,0)*-10px) 34px rgb(var(--shadow-rgb,0 0 0)/.48),var(--inset)}
+@media (hover:hover){.hero-card:hover .avatar-well{scale:1.06}}
+.avatar-image{transform:scale(1.14) translate(calc(var(--hx,0)*-8px),calc(var(--hy,0)*-8px))}
+.avatar-specular{transform:translate(calc(var(--hx,0)*11px),calc(var(--hy,0)*8px)) rotate(-18deg)}
+.meta-pill{transition:transform .4s cubic-bezier(.34,1.45,.64,1),color .3s ease}
+@media (hover:hover){
+  .hero-card:hover .meta-pill{transform:translateY(-2px);color:var(--accent)}
+}
+.stat-value.is-counting{animation:stat-pop 1.15s cubic-bezier(.16,1,.3,1)}
+@keyframes stat-pop{0%{transform:scale(.82)}38%{transform:scale(1.14)}100%{transform:scale(1)}}
+
+/* cards lift a breath more; hero card itself stays planted */
+@media (hover:hover){
+  .skeuo-card:not(.hero-card):hover{transform:translateY(-3px)}
+}
+
+/* lead cards: scenes separate further, layers travel more,
+   glass panel floats toward the reader on hover */
+.project-card{--spread:.42;
+  transition:--px .4s ease-out,--py .4s ease-out,--rx .4s ease-out,--ry .4s ease-out,
+    --spread .72s cubic-bezier(.22,1.25,.36,1)}
+.project-card:hover,.project-card:focus-within{--spread:1.14}
+.layer-back{transform:translate(-50%,-50%) translate3d(calc(var(--px)*-19px),calc(var(--py)*-14px),-46px)}
+.layer-mid{transform:translate(-50%,-50%) translate3d(calc(var(--px)*10px),calc(var(--py)*7px),0px)}
+.layer-front{transform:translate(-50%,-50%) translate3d(calc(var(--px)*31px),calc(var(--py)*22px),52px)}
+.project-panel{transition:background-color .45s ease,transform .55s cubic-bezier(.22,1.2,.36,1),box-shadow .45s ease}
+@media (hover:hover){
+  .project-card:hover .project-panel,.project-card:focus-within .project-panel{
+    transform:translateY(-5px) translateZ(56px);
+    box-shadow:0 26px 46px rgb(var(--shadow-rgb)/.4),0 6px 14px rgb(var(--shadow-rgb)/.22)}
+}
+/* scene contents wake in sequence */
+.sched-grid .blk,.scene-jobshield .post-panel .blk{transition:transform .45s cubic-bezier(.34,1.45,.64,1)}
+@media (hover:hover){
+  .project-card:hover .sched-grid .blk{transform:translateY(-3px)}
+  .project-card:hover .sched-grid .blk:nth-child(2){transition-delay:.05s}
+  .project-card:hover .sched-grid .blk:nth-child(3){transition-delay:.1s}
+  .project-card:hover .sched-grid .blk:nth-child(4){transition-delay:.15s}
+  .project-card:hover .sched-grid .blk:nth-child(5){transition-delay:.2s}
+  .project-card:hover .sched-grid .blk:nth-child(n+6){transition-delay:.25s}
+  .project-card:hover .scene-jobshield .post-panel .blk{transform:translateX(3px)}
+  .project-card:hover .scene-jobshield .post-panel .blk:nth-child(2){transition-delay:.05s}
+  .project-card:hover .scene-jobshield .post-panel .blk:nth-child(3){transition-delay:.1s}
+  .project-card:hover .scene-jobshield .post-panel .blk:nth-child(4){transition-delay:.15s}
+  .project-card:hover .scene-jobshield .post-panel .blk:nth-child(n+5){transition-delay:.2s}
+}
+.score-bar i{width:100%;transform:scaleX(.72);transform-origin:left center;
+  transition:transform .75s cubic-bezier(.16,1,.3,1)}
+@media (hover:hover){.project-card:hover .score-bar i{transform:scaleX(.93)}}
+
+/* MORE WORK: title and body lean in, repo arrow leaps */
+.row-main{transition:transform .4s cubic-bezier(.16,1,.3,1)}
+@media (hover:hover){
+  .project-row:hover .row-main{transform:translateX(4px)}
+  .project-row:hover .project-title{transform:translateX(9px)}
+  .row-repo:hover i{transform:translate(4px,-4px) scale(1.12)}
+}
+
+/* channels: icon climbs further out of its well, title leans */
+.row-title{transition:transform .35s cubic-bezier(.16,1,.3,1)}
+@media (hover:hover){
+  .channel-row:hover .row-title{transform:translateX(3px)}
+  .channel-row:hover .row-icon-box i{transform:translateY(-5px) scale(1.13) rotate(-3deg)}
+  .channel-row:hover .row-arrow i{transform:translateX(4px)}
+}
+
+/* about / stack: everything answers hover */
+.stack-icon-box{transition:transform .4s cubic-bezier(.34,1.45,.64,1),color .3s ease,
+  box-shadow .35s ease,background-color .35s ease}
+.exp-badge{transition:transform .35s cubic-bezier(.34,1.45,.64,1)}
+.exp-bullet{transition:color .3s ease,transform .35s cubic-bezier(.34,1.45,.64,1)}
+@media (hover:hover){
+  .stack-card:hover .stack-icon-box{transform:translateY(-3px) rotate(-4deg)}
+  .tech-tag:hover,.collab-pill:hover{transform:translateY(-3px)}
+  .tech-tag:hover i,.collab-pill:hover i{transform:translateY(-3.5px) scale(1.1);color:var(--accent)}
+  .experience-item:hover{transform:translateX(7px)}
+  .experience-item:hover .exp-badge{transform:scale(1.07)}
+  .experience-item:hover .exp-bullet{transform:scale(1.18)}
+}
+
+/* navbar: one filled pill slides between sections (JS positions it;
+   without JS the active link keeps its own filled background) */
+.nav-indicator{position:absolute;left:0;top:6px;bottom:6px;width:100px;border-radius:9999px;
+  background:var(--glass-active);opacity:0;pointer-events:none;transform-origin:left center;z-index:0}
+.nav-container.has-indicator .nav-indicator{transition:transform .55s cubic-bezier(.22,1.18,.36,1),opacity .3s ease}
+.nav-container.has-indicator .nav-link.active{background:transparent}
+
+/* theme change: new palette reveals in a circle from the toggle */
+::view-transition-old(root){animation:none}
+::view-transition-new(root){animation:vt-reveal .65s cubic-bezier(.16,1,.3,1) both}
+@keyframes vt-reveal{
+  from{clip-path:circle(0 at var(--vt-x,50%) var(--vt-y,50%))}
+  to{clip-path:circle(150% at var(--vt-x,50%) var(--vt-y,50%))}
+}
+
+/* touch: press is physical, scenes open under the finger,
+   nothing stays stuck in a hover pose */
+@media (hover:none){
+  .project-card:active{--spread:1.05}
+  .avatar-well{transition:scale .3s cubic-bezier(.34,1.45,.64,1)}
+  .hero-card:active .avatar-well{scale:1.05}
+  .channel-row:active{transform:scale(.985)}
+  .skeuo-btn:active{transform:scale(.97)}
+  .project-row:active .project-title{transform:translateX(5px)}
+}
+@media (max-width:768px){
+  .mobile-drawer{transform:translateY(-22px) scale(.995);transform-origin:top center}
+  .mobile-drawer .nav-link{transform:translateY(18px)}
+  .mobile-drawer.is-open .nav-link:nth-child(1){transition-delay:.06s}
+  .mobile-drawer.is-open .nav-link:nth-child(2){transition-delay:.15s}
+  .mobile-drawer.is-open .nav-link:nth-child(3){transition-delay:.24s}
+  .mobile-drawer.is-open .nav-link:nth-child(4){transition-delay:.33s}
+  .drawer-controls{transform:translateY(16px);
+    transition:opacity .45s ease .42s,transform .5s cubic-bezier(.16,1,.3,1) .42s}
+  .mobile-drawer .nav-link:active{transform:translateX(7px) scale(.99);opacity:.8}
+  .drawer-control:active{transform:scale(.96)}
+  .topbar-burger i{transition:transform .45s cubic-bezier(.34,1.56,.64,1)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .avatar-stage{animation:none}
+  .avatar-well,.hero-title,.meta-pill{transform:none}
+  .project-card{--spread:.55}
+  .project-card:hover .project-panel{transform:translateZ(38px)}
+  .project-row:hover .row-main,.project-row:hover .project-title,
+  .channel-row:hover .row-title,.stack-card:hover .stack-icon-box,
+  .experience-item:hover,.experience-item:hover .exp-badge,
+  .experience-item:hover .exp-bullet{transform:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+  .mobile-drawer,.mobile-drawer .nav-link,.drawer-controls{transform:none}
+}
+
+
+/* ---- alive v2: ambient dust, weight-wave name, physics chips, row
+   preview, word-fill, marquee. One easing language: --ease-out for
+   travel, --ease-spring only where a physical settle is the point.
+   Screenshot at rest stays calm; alpha stays low. ---- */
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-spring:cubic-bezier(.34,1.45,.64,1);--vel-skew:0deg}
+@property --scroll-progress{syntax:'<number>';inherits:false;initial-value:0}
+.nav-container{transition:background-color .35s ease,--scroll-progress .28s var(--ease-out)}
+.nav-container.has-indicator .nav-indicator{transition:transform .5s var(--ease-out),opacity .3s ease}
+.nav-link{transition:background-color .25s ease,color .25s ease,transform .15s var(--ease-out)}
+.about-grid,.stack-grid{transform:skewY(calc(var(--vel-skew)*.55))}
+.projects-list{transform:skewY(calc(var(--vel-skew)*.4))}
+
+/* hero ambient: breathing mesh + dust canvas behind the card */
+.hero-section{overflow:visible}
+.hero-ambient{position:absolute;inset:-30px 0;z-index:0;pointer-events:none;overflow:hidden}
+".hero-mesh{position:absolute;inset:6% 14%;
+  background:
+    radial-gradient(46% 54% at 34% 38%,color-mix(in srgb,var(--accent-strong) 13%,transparent),transparent 70%),
+    radial-gradient(40% 48% at 70% 30%,color-mix(in srgb,var(--scene-cream) 8%,transparent),transparent 72%),
+    radial-gradient(52% 56% at 62% 82%,color-mix(in srgb,var(--accent-strong) 8%,transparent),transparent 74%);
+  filter:blur(38px);opacity:.5;
+  -webkit-mask-image:radial-gradient(72% 72% at 50% 48%,#000 42%,transparent 96%);
+  mask-image:radial-gradient(72% 72% at 50% 48%,#000 42%,transparent 96%);
+  animation:mesh-breathe 9.5s ease-in-out infinite alternate}
+@keyframes mesh-breathe{from{transform:scale(1) translate(0,0);opacity:.34}to{transform:scale(1.09) translate(-1.5%,2%);opacity:.52}}
+#dustCanvas{position:absolute;inset:0;width:100%;height:100%}
+.hero-card,.scroll-down-hint{position:relative;z-index:1}
+.avatar-stage{animation:none;cursor:pointer;border-radius:50%;user-select:none;-webkit-user-select:none}
+.avatar-image{-webkit-user-drag:none;user-select:none}
+.avatar-disc{animation:avatar-float 5s ease-in-out infinite}
+.avatar-stage:focus-visible{outline:2px solid var(--accent);outline-offset:6px}
+.avatar-stage.avatar-pop{animation:avatar-pop .72s var(--ease-spring)}
+@keyframes avatar-pop{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.13) rotate(-7deg)}65%{transform:scale(.97) rotate(4deg)}100%{transform:scale(1) rotate(0)}}
+
+/* name weight-wave: flat letters, weight does the moving */
+.hero-title .name-letter{display:inline-block;font-variation-settings:'wght' 650;font-weight:650;
+  animation:name-wave 4.6s ease-in-out infinite alternate;animation-delay:var(--d,0s)}
+@keyframes name-wave{0%,100%{font-variation-settings:'wght' 650;font-weight:650}
+  16%{font-variation-settings:'wght' 838;font-weight:838}
+  38%{font-variation-settings:'wght' 668;font-weight:668}}
+.hero-title.wave-pointer .name-letter{animation:none}
+.hero-title{font-weight:650}
+
+/* marquee: one thin mono line between movements */
+.marquee{overflow:hidden;padding:14px 0;margin:6px 0 2px;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.marquee-track{display:flex;width:max-content;will-change:transform;
+  font-family:var(--font-mono);font-size:.74rem;font-weight:500;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--muted);white-space:nowrap}
+
+/* about word-fill */
+.about-text .w{opacity:.62;transition:opacity .35s ease}
+.about-text .w.on{opacity:1}
+.about-text .w.key{color:var(--accent)}
+body[data-theme="braun"] .about-text .w.key{color:var(--accent-strong)}
+.about-text strong .w{color:inherit}
+
+/* physics chips */
+.chip-controls{display:flex;align-items:center;gap:14px;justify-content:center;margin:-22px 0 26px}
+.chip-control-btn{font-family:var(--font-mono);font-size:.72rem;font-weight:600;letter-spacing:.06em;
+  padding:9px 16px;min-height:38px;border:none;border-radius:9999px;cursor:pointer;
+  background:var(--well);box-shadow:var(--inset),var(--icon-lip);color:var(--secondary);
+  transition:color .25s ease,transform .15s var(--ease-out)}
+.chip-control-btn:hover{color:var(--accent)}
+.chip-control-btn:active{transform:scale(.96)}
+.chip-hint{font-size:.82rem;color:var(--muted)}
+.stack-card .tech-tags-list{position:relative}
+.stack-card.physics-on .tech-tags-list{background:var(--well);box-shadow:var(--icon-well),var(--icon-lip);
+  border-radius:16px;overflow:hidden}
+.stack-card.physics-on .tech-tag{position:absolute;margin:0;white-space:nowrap;cursor:grab;
+  touch-action:none;user-select:none;-webkit-user-select:none;z-index:1;
+  background:color-mix(in srgb,var(--surface) 86%,var(--well));box-shadow:var(--btn-shadow);border-radius:9999px;padding:2px 12px 2px 5px;align-items:center;
+  transition:none}
+.stack-card.physics-on .tech-tag.dragging{cursor:grabbing;z-index:5;box-shadow:var(--raised-hover)}
+.stack-card.physics-on .tech-tag i{pointer-events:none}
+.stack-card.chips-tidying .tech-tag{transition:left .65s var(--ease-out),top .65s var(--ease-out),transform .65s var(--ease-out)}
+@media (max-width:768px){.chip-controls{display:none}}
+
+/* MORE WORK cursor preview + sibling dim (desktop) */
+.project-row{transition:background-color .3s ease,opacity .45s var(--ease-out)}
+.project-archive.has-hover .project-row{opacity:.42}
+.project-archive.has-hover .project-row.is-hover{opacity:1}
+.row-preview{position:fixed;left:0;top:0;width:232px;z-index:90;pointer-events:none;
+  padding:14px 16px 13px;border-radius:20px;background:var(--panel-bg);
+  -webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);
+  box-shadow:0 24px 48px rgb(var(--shadow-rgb)/.42),0 6px 16px rgb(var(--shadow-rgb)/.24);
+  opacity:0;visibility:hidden;will-change:transform,opacity}
+.row-preview.is-on{visibility:visible}
+.rp-scene{position:relative;height:74px;border-radius:13px;background:var(--scene-bg);
+  box-shadow:var(--inset);overflow:hidden;margin-bottom:11px}
+.rp-sheet{position:absolute;border-radius:9px;background:var(--scene-card-2);
+  box-shadow:0 10px 20px rgb(var(--shadow-rgb)/.35)}
+.rp-sheet-a{width:96px;height:58px;left:26px;top:14px;transform:rotate(-5deg)}
+.rp-sheet-b{width:96px;height:58px;right:22px;top:10px;transform:rotate(4deg);background:var(--scene-card)}
+.rp-dot{position:absolute;width:34px;height:11px;border-radius:99px;background:var(--accent-strong);
+  left:50%;top:32px;transform:translateX(-50%)}
+.rp-title{font-size:1rem;font-weight:720;letter-spacing:-.015em;line-height:1.25}
+.rp-role{font-size:.82rem;font-weight:650;color:var(--accent);margin-top:1px}
+.rp-stack{font-size:.78rem;color:var(--secondary);line-height:1.45;margin-top:3px}
+@media (hover:none){.row-preview{display:none}}
+
+@media (prefers-reduced-motion:reduce){
+  .hero-mesh{animation:none}
+  .hero-ambient{display:none}
+  .about-text .w{opacity:1;transition:none}
+  .marquee-track{transform:none!important}
+  .hero-title .name-letter{animation:none}
+  .row-preview{display:none}
+  .project-archive.has-hover .project-row{opacity:1}
+  .about-grid,.stack-grid,.projects-list{transform:none}
+  .avatar-stage.avatar-pop{animation:none}
+  .avatar-disc{animation:none}
+}
+
+/* ---- perf pass: same look, cheaper paint. JS springs own --px/--py/
+   --rx/--ry, so CSS must not transition them again (that forced a
+   style recalc + shadow repaint every frame on top of the spring).
+   Backdrop blur radii shrink (glass opacity compensates), permanent
+   will-change layers are released, hero idle animations pause while
+   the hero is offscreen. ---- */
+.project-card{transition:--spread .72s cubic-bezier(.22,1.25,.36,1)}
+.nav-container{transition:background-color .35s ease;
+  -webkit-backdrop-filter:blur(12px) saturate(140%);backdrop-filter:blur(12px) saturate(140%)}
+.project-card--lead .project-panel,
+.project-card:hover .project-panel,
+.project-card:focus-within .project-panel{
+  -webkit-backdrop-filter:blur(10px) saturate(135%);backdrop-filter:blur(10px) saturate(135%)}
+.row-preview{-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);
+  will-change:auto}
+.row-preview.is-on{will-change:transform,opacity}
+.layer,.stage-scene,.avatar-stage{will-change:auto}
+.hero-mesh{filter:blur(26px);will-change:transform,opacity}
+.mesh-soft{filter:blur(14px) saturate(1.12)}
+.mesh-sharp{filter:blur(3px) saturate(1.06)}
+.scene-jobshield .shield-wrap{filter:drop-shadow(0 14px 18px rgb(var(--shadow-rgb)/.38))}
+body.hero-off .hero-mesh,body.hero-off .avatar-disc,
+body.hero-off .hero-title .name-letter,body.hero-off .scroll-hint-icon,
+body.hero-off .typing-caret{animation-play-state:paused}
+@media (max-width:768px){
+  .mobile-topbar{-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+  .mobile-drawer{background:color-mix(in srgb,var(--bg) 88%,transparent);
+    -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)}
 }

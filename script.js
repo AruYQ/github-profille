@@ -1,3 +1,33 @@
+/* One shared rAF for every effect loop (pointer FX, scroll spy, alive
+   layer). Tasks return true while they still need frames; when all
+   settle the loop stops completely. Hidden tab: no frames at all. */
+window.__dustLoop = (function () {
+  var tasks = [], raf = null, last = 0;
+  function frame(now) {
+    raf = null;
+    var dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000 || 0.016));
+    last = now;
+    if (document.hidden) return;
+    var busy = false;
+    for (var i = 0; i < tasks.length; i++) {
+      try { if (tasks[i](now, dt)) busy = true; } catch (e) {}
+    }
+    if (busy) schedule();
+  }
+  function schedule() {
+    if (raf === null && !document.hidden) {
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) schedule();
+  });
+  return {
+    add: function (fn) { tasks.push(fn); schedule(); },
+    wake: schedule
+  };
+})();
 /* script.js from AruYQ/github-profille@master; only navbar spy/aria patched */
 /**
  * dust.pth (AruYQ) - Tactile Industrial Logic & Symmetrical Physics
@@ -67,13 +97,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Attach tactile audio feedback to tactile components
-  const tactileSelectors = '.skeuo-btn, .skeuo-icon-btn, .channel-row, .nav-link, .tech-tag, .chip, .collab-pill';
+  const tactileSelectors = '.skeuo-btn, .skeuo-icon-btn, .channel-row, .nav-link, .tech-tag, .chip, .collab-pill, .topbar-burger, .topbar-brand, .footer-top, .scroll-down-hint, .row-repo';
   document.querySelectorAll(tactileSelectors).forEach(el => {
     el.addEventListener('click', () => {
       playTactileAudio('click');
     });
   });
 
+  window.__dustPlay = playTactileAudio;
   /* --------------------------------------------------------------------------
      2. THEME TOGGLE (Dark Obsidian Slate <-> Braun Dieter Rams Gray)
      -------------------------------------------------------------------------- */
@@ -96,13 +127,24 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     applyTheme(savedTheme);
 
-    themeToggleBtn.addEventListener('click', () => {
+    let vtBusy = false, vtQueued = false;
+    themeToggleBtn.addEventListener('click', (e) => {
+      if (vtBusy) { vtQueued = !vtQueued; return; }
+      const r = themeToggleBtn.getBoundingClientRect();
+      const ox = e.clientX || (r.width ? r.left + r.width / 2 : window.innerWidth / 2);
+      const oy = e.clientY || (r.height ? r.top + r.height / 2 : window.innerHeight - 60);
+      document.documentElement.style.setProperty('--vt-x', ox + 'px');
+      document.documentElement.style.setProperty('--vt-y', oy + 'px');
       const target = document.body.getAttribute('data-theme') === 'braun' ? 'dark' : 'braun';
       let next = target;
       const update = () => { next = applyTheme(target); };
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!reduced && document.startViewTransition) {
-        document.startViewTransition(update);
+        vtBusy = true;
+        const vt = document.startViewTransition(update);
+        const done = () => { vtBusy = false; if (vtQueued) { vtQueued = false; themeToggleBtn.click(); } };
+        if (vt && vt.finished) vt.finished.then(done, done); else setTimeout(done, 700);
+        setTimeout(() => { if (vtBusy) done(); }, 1200); /* never strand the guard */
       } else {
         update();
       }
@@ -152,7 +194,9 @@ document.addEventListener('DOMContentLoaded', () => {
     discordRow.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); discordRow.click(); }
     });
+    let copying = false;
     discordRow.addEventListener('click', async (e) => {
+      if (copying) return; copying = true; setTimeout(() => { copying = false; }, 600);
       const textToCopy = 'dust.pth';
 
       try {
@@ -177,52 +221,101 @@ document.addEventListener('DOMContentLoaded', () => {
      link activates it immediately and locks the spy until the reader
      scrolls manually, so it stays active after an anchor jump. */
   let spyLock = false;
+  /* sliding indicator: one filled pill travels to the active section.
+     First placement is instant (no slide-in from the edge on load). */
+  const navIndicator = document.getElementById('navIndicator');
+  const navBox = document.querySelector('.nav-container');
+  const spyOrder = ['about', 'stack', 'projects', 'reach-me'];
+  let spyTops = null, spyDocH = 0, spyProgressShown = -1, spyHintHidden = null;
+  function measureSpy() {
+    const sy = window.scrollY || 0;
+    spyTops = {};
+    sections.forEach(sec => {
+      const id = sec.getAttribute('id');
+      if (id !== 'hero') spyTops[id] = sec.getBoundingClientRect().top + sy;
+    });
+    spyDocH = document.documentElement.scrollHeight;
+  }
+  window.__spyInvalidate = () => { spyTops = null; };
+  function moveNavIndicator() {
+    if (!navIndicator) return;
+    const box = navIndicator.parentElement;
+    const active = box.querySelector('.nav-link.active');
+    if (!active || !active.offsetWidth) { navIndicator.style.opacity = '0'; return; }
+    navIndicator.style.opacity = '1';
+    navIndicator.style.transform = 'translate3d(' + active.offsetLeft + 'px,0,0) scaleX(' +
+      (active.offsetWidth / 100).toFixed(3) + ')';
+    if (!box.classList.contains('has-indicator')) {
+      requestAnimationFrame(() => box.classList.add('has-indicator'));
+    }
+  }
+  let currentNav = null;
   function setActiveNav(id) {
+    if (id === currentNav) return;
+    currentNav = id;
     navLinks.forEach(link => {
       const on = link.getAttribute('data-nav') === id;
       link.classList.toggle('active', on);
       if (on) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     });
+    moveNavIndicator();
   }
+  window.addEventListener('resize', () => { measureSpy(); moveNavIndicator(); });
+  window.addEventListener('load', () => { measureSpy(); moveNavIndicator(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+    measureSpy(); moveNavIndicator();
+  });
   function updateScrollSpy() {
     const scrollY = window.scrollY || window.pageYOffset;
-
     if (scrollDownHint) {
-      if (scrollY > 60) {
-        scrollDownHint.classList.add('hidden');
-      } else {
-        scrollDownHint.classList.remove('hidden');
+      const hide = scrollY > 60;
+      if (hide !== spyHintHidden) {
+        spyHintHidden = hide;
+        scrollDownHint.classList.toggle('hidden', hide);
       }
     }
-
-    const navBox = document.querySelector('.nav-container');
+    if (!spyTops) measureSpy();
     if (navBox) {
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const maxScroll = spyDocH - window.innerHeight;
       const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
-      navBox.style.setProperty('--scroll-progress', progress.toFixed(4));
+      const q = Math.round(progress * 500) / 500;
+      if (q !== spyProgressShown) {
+        spyProgressShown = q;
+        navBox.style.setProperty('--scroll-progress', q.toFixed(3));
+      }
     }
     if (spyLock) return;
-    if (window.innerHeight + scrollY >= document.documentElement.scrollHeight - 2) {
+    if (window.innerHeight + scrollY >= spyDocH - 2) {
+      window.__spyCurrent = 'reach-me';
       setActiveNav('reach-me');
       return;
     }
     const line = scrollY + window.innerHeight * 0.32;
-    let currentSectionId = 'about';
-    sections.forEach(sec => {
-      const id = sec.getAttribute('id');
-      if (id === 'hero') return;
-      if (sec.getBoundingClientRect().top + scrollY <= line) currentSectionId = id;
-    });
-    setActiveNav(currentSectionId);
+    let candidate = 'about';
+    spyOrder.forEach(id => { if (spyTops[id] !== undefined && spyTops[id] <= line) candidate = id; });
+    const cur = window.__spyCurrent || 'about';
+    if (candidate !== cur) {
+      const forward = spyOrder.indexOf(candidate) > spyOrder.indexOf(cur);
+      const boundary = forward ? spyTops[candidate] : spyTops[cur];
+      if (Math.abs(line - boundary) < 28 && scrollY > 40) candidate = cur; /* hysteresis band */
+    }
+    window.__spyCurrent = candidate;
+    setActiveNav(candidate);
   }
 
-  let spyTicking = false;
+  let spyDirty = false;
   function requestSpy() {
-    if (spyTicking) return;
-    spyTicking = true;
-    requestAnimationFrame(() => { spyTicking = false; updateScrollSpy(); });
+    if (spyDirty) return;
+    spyDirty = true;
+    window.__dustLoop.wake();
   }
+  window.__dustLoop.add(() => {
+    if (!spyDirty) return false;
+    spyDirty = false;
+    updateScrollSpy();
+    return false;
+  });
   window.addEventListener('scroll', requestSpy, { passive: true });
   window.addEventListener('resize', requestSpy);
   window.addEventListener('load', requestSpy);
@@ -230,10 +323,13 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener(ev, () => { if (spyLock) { spyLock = false; requestSpy(); } }, { passive: true }));
   navLinks.forEach(link => link.addEventListener('click', () => {
     spyLock = true;
+    window.__spyCurrent = link.getAttribute('data-nav');
     setActiveNav(link.getAttribute('data-nav'));
   }));
+  measureSpy();
   updateScrollSpy();
-
+  window.__setSpyLock = (v) => { spyLock = !!v; if (!spyLock) requestSpy(); };
+  window.__setActiveNav = (id) => { window.__spyCurrent = id; setActiveNav(id); };
 
   /* 6. Semi-3D card tilt lives in the shared pointer-FX loop (section 10)
         so every pointer effect runs on one rAF. */
@@ -253,7 +349,7 @@ document.addEventListener('DOMContentLoaded', () => {
   revealEls.forEach(el => {
     const sibs = Array.from(el.parentElement.querySelectorAll(':scope > [data-reveal]'));
     const idx = Math.max(0, sibs.indexOf(el));
-    el.style.setProperty('--rd', Math.min(idx * 80, 320) + 'ms');
+    el.style.setProperty('--rd', Math.min(idx * 115, 460) + 'ms');
   });
   function finishReveal(el) {
     el.classList.remove('is-in');
@@ -264,7 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.classList.add('is-in');
     const delay = parseFloat(el.style.getPropertyValue('--rd')) || 0;
     el.addEventListener('animationend', () => finishReveal(el), { once: true });
-    setTimeout(() => finishReveal(el), 1100 + delay); /* if animationend never fires */
+    setTimeout(() => finishReveal(el), 1350 + delay); /* if animationend never fires */
   }
   /* Anything at/above the fold, or already scrolled past, is done now —
      visible at rest, never animated, never waiting on scroll. */
@@ -332,13 +428,13 @@ document.addEventListener('DOMContentLoaded', () => {
         typingText.textContent = next.slice(0, charIdx);
         if (charIdx >= next.length) {
           deleting = true;
-          setTimeout(typeStep, 1950);
+          setTimeout(typeStep, 1700);
         } else {
-          setTimeout(typeStep, 58);
+          setTimeout(typeStep, 50);
         }
       }
     };
-    setTimeout(typeStep, 700);
+    setTimeout(typeStep, 2100);
   }
 
   /* --------------------------------------------------------------------------
@@ -350,8 +446,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const target = parseInt(el.getAttribute('data-count'), 10) || 0;
       const suffix = el.getAttribute('data-suffix') || '';
       const run = () => {
+        el.classList.add('is-counting');
+        setTimeout(() => el.classList.remove('is-counting'), 1400);
         const start = performance.now() + 220;
-        const duration = 950;
+        const duration = 1250;
         const frame = (now) => {
           const t = Math.min(1, Math.max(0, (now - start) / duration));
           const eased = 1 - Math.pow(1 - t, 3);
@@ -381,96 +479,224 @@ document.addEventListener('DOMContentLoaded', () => {
          Fine pointer + hover + motion only; touch and reduced-motion
          never see any of it. The loop stops when everything settles.
      -------------------------------------------------------------------------- */
-  if (motionOK && fineHover.matches) {
+  if (motionOK) {
     const heroCard = document.querySelector('.hero-card');
+    const heroSection = document.getElementById('hero');
+    const avatarBox = document.querySelector('.avatar-container');
+    const heroText = document.querySelector('.hero-text-block');
+    const heroStats = document.querySelector('.hero-stats');
+    const scenes = Array.from(document.querySelectorAll('.stage-scene'));
+    const headings = Array.from(document.querySelectorAll('.section-heading-centered'));
+    const channelList = document.querySelector('.channels-list');
     const magnets = Array.from(document.querySelectorAll('[data-magnetic]')).map(el => ({
-      el, max: parseFloat(el.getAttribute('data-magnetic')) || 4,
-      tx: 0, ty: 0, cx: 0, cy: 0, active: false
+      el, max: (parseFloat(el.getAttribute('data-magnetic')) || 4) * 1.5,
+      tx: 0, ty: 0, cx: 0, cy: 0, vx: 0, vy: 0, s: 1, vs: 0, active: false
     }));
     magnets.forEach(m => m.el.classList.add('is-magnetic'));
     const tilts = Array.from(document.querySelectorAll('.project-card')).map(card => ({
-      card, max: parseFloat(card.getAttribute('data-tilt-max')) || 7,
-      tx: 0, ty: 0, cx: 0, cy: 0
+      card, max: (parseFloat(card.getAttribute('data-tilt-max')) || 7) * 1.3,
+      tx: 0, ty: 0, cx: 0, cy: 0, vx: 0, vy: 0
     }));
     const spots = Array.from(document.querySelectorAll('[data-spot]'));
     const prox = Array.from(document.querySelectorAll('.project-index, .stat-value'))
       .map(el => ({ el, k: 0, isIndex: el.classList.contains('project-index') }));
 
     let mouseX = -9999, mouseY = -9999;
-    let heroTX = 0, heroTY = 0, heroCX = 0, heroCY = 0;
+    let heroTX = 0, heroTY = 0, heroCX = 0, heroCY = 0, heroVX = 0, heroVY = 0;
     let pendingSpot = null;
-    let rafId = null;
+    /* scroll parallax + velocity skew, fed by the same loop */
+    let scrollDirty = true, lastScrollY = window.scrollY || 0;
+    let parAvatar = 0, parText = 0, parStats = 0;
+    let skew = 0, skewTarget = 0, skewShown = null;
+    const clamp1 = (v) => Math.max(-1, Math.min(1, v));
+
+    /* Perf: geometry is cached in document coordinates (refreshed on
+       resize/load/fonts and when the alive layer shifts layout), so
+       the tick does zero getBoundingClientRect calls. Style writes
+       are quantized and skipped when unchanged — a settled page
+       writes nothing at all. */
+    let fxMeasured = false, heroRectDoc = null;
+    function fxMeasure() {
+      /* offset chains give layout coordinates: immune to reveal
+         animations and to the transforms these very effects apply */
+      const doc = (el) => {
+        let x = 0, y = 0, n = el;
+        while (n) { x += n.offsetLeft || 0; y += n.offsetTop || 0; n = n.offsetParent; }
+        const w = el.offsetWidth || 0, h = el.offsetHeight || 0;
+        return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+      };
+      magnets.forEach(m => { m.rect = doc(m.el); });
+      prox.forEach(pr => { pr.rect = doc(pr.el); });
+      scenes.forEach(sc => { sc._rect = doc(sc); });
+      headings.forEach(h => { h._rect = doc(h); });
+      heroRectDoc = heroCard ? doc(heroCard) : null;
+      fxMeasured = true;
+    }
+    window.__fxInvalidate = () => { fxMeasured = false; scrollDirty = true; };
+    window.addEventListener('resize', () => { fxMeasured = false; });
+    window.addEventListener('load', () => { fxMeasured = false; });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => { fxMeasured = false; fxWake(); });
+    }
+    function setT(el, str) {
+      if (el && el._lastT !== str) { el._lastT = str; el.style.transform = str; }
+    }
+    function setVar(el, name, val) {
+      if (!el) return;
+      const bag = el._vars || (el._vars = {});
+      if (bag[name] !== val) { bag[name] = val; el.style.setProperty(name, val); }
+    }
+    const q2 = (v) => (Math.round(v * 100) / 100).toFixed(2);
+    const q1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
 
     function fxTick() {
-      rafId = null;
+      if (!fxMeasured) fxMeasure();
       let busy = false;
+      const sy = window.scrollY || 0;
 
-      /* surface spotlight position */
+      /* surface spotlight position (1% steps: gradient repaint is
+         the expensive part, sub-percent steps are invisible) */
       if (pendingSpot) {
-        pendingSpot.el.style.setProperty('--lx', pendingSpot.x.toFixed(1) + '%');
-        pendingSpot.el.style.setProperty('--ly', pendingSpot.y.toFixed(1) + '%');
+        setVar(pendingSpot.el, '--lx', Math.round(pendingSpot.x) + '%');
+        setVar(pendingSpot.el, '--ly', Math.round(pendingSpot.y) + '%');
         pendingSpot = null;
       }
 
+      /* magnetic pull: nearest target inside an expanded radius leans
+         toward the pointer; springs settle, then snap exactly */
+      let best = null, bestScore = Infinity;
+      if (mouseX > -9000 && fineHover.matches) {
+        magnets.forEach(m => {
+          const r = m.rect;
+          if (!r || !r.w) return;
+          const nx = (mouseX - r.cx) / (r.w / 2 + 36);
+          const ny = (mouseY - (r.cy - sy)) / (r.h / 2 + 28);
+          const d = nx * nx + ny * ny;
+          if (d < 1 && d < bestScore) { bestScore = d; best = { m, nx, ny }; }
+        });
+      }
       magnets.forEach(m => {
-        m.cx += (m.tx - m.cx) * 0.18;
-        m.cy += (m.ty - m.cy) * 0.18;
-        if (Math.abs(m.tx - m.cx) > 0.05 || Math.abs(m.ty - m.cy) > 0.05) busy = true;
-        if (!m.active && Math.abs(m.cx) < 0.05 && Math.abs(m.cy) < 0.05) {
-          if (m.el.style.transform) m.el.style.transform = '';
-          m.cx = 0; m.cy = 0;
-        } else {
-          m.el.style.transform = 'translate3d(' + m.cx.toFixed(2) + 'px,' + m.cy.toFixed(2) + 'px,0)';
-        }
+        if (best && best.m === m) {
+          m.tx = clamp1(best.nx) * m.max;
+          m.ty = clamp1(best.ny) * m.max * 0.72;
+          m.active = true;
+        } else { m.tx = 0; m.ty = 0; m.active = false; }
+        m.vx = (m.vx + (m.tx - m.cx) * 0.14) * 0.76;
+        m.vy = (m.vy + (m.ty - m.cy) * 0.14) * 0.76;
+        m.cx += m.vx; m.cy += m.vy;
+        const sTarget = m.active ? 1.045 : 1;
+        m.vs = (m.vs + (sTarget - m.s) * 0.16) * 0.72;
+        m.s += m.vs;
+        if (Math.abs(m.tx - m.cx) < 0.05 && Math.abs(m.vx) < 0.05) { m.cx = m.tx; m.vx = 0; }
+        if (Math.abs(m.ty - m.cy) < 0.05 && Math.abs(m.vy) < 0.05) { m.cy = m.ty; m.vy = 0; }
+        if (Math.abs(sTarget - m.s) < 0.002 && Math.abs(m.vs) < 0.002) { m.s = sTarget; m.vs = 0; }
+        if (m.cx !== m.tx || m.cy !== m.ty || m.s !== sTarget) busy = true;
+        if (!m.active && m.cx === 0 && m.cy === 0 && m.s === 1) setT(m.el, '');
+        else setT(m.el, 'translate3d(' + q1(m.cx) + 'px,' + q1(m.cy) + 'px,0) scale(' +
+          (Math.round(m.s * 1000) / 1000).toFixed(3) + ')');
       });
 
-      /* lead-card tilt + scene parallax, eased toward the pointer */
+      /* lead-card tilt + scene parallax on springs */
       tilts.forEach(t => {
-        t.cx += (t.tx - t.cx) * 0.12;
-        t.cy += (t.ty - t.cy) * 0.12;
-        if (Math.abs(t.tx - t.cx) > 0.001 || Math.abs(t.ty - t.cy) > 0.001) busy = true;
-        t.card.style.setProperty('--px', t.cx.toFixed(3));
-        t.card.style.setProperty('--py', t.cy.toFixed(3));
-        t.card.style.setProperty('--ry', (t.cx * t.max).toFixed(2) + 'deg');
-        t.card.style.setProperty('--rx', (-t.cy * t.max).toFixed(2) + 'deg');
+        t.vx = (t.vx + (t.tx - t.cx) * 0.07) * 0.82;
+        t.vy = (t.vy + (t.ty - t.cy) * 0.07) * 0.82;
+        t.cx += t.vx; t.cy += t.vy;
+        if (Math.abs(t.tx - t.cx) < 0.002 && Math.abs(t.vx) < 0.002) { t.cx = t.tx; t.vx = 0; }
+        if (Math.abs(t.ty - t.cy) < 0.002 && Math.abs(t.vy) < 0.002) { t.cy = t.ty; t.vy = 0; }
+        if (t.cx !== t.tx || t.cy !== t.ty) busy = true;
+        setVar(t.card, '--px', q2(t.cx));
+        setVar(t.card, '--py', q2(t.cy));
+        setVar(t.card, '--ry', (Math.round(t.cx * t.max * 20) / 20).toFixed(2) + 'deg');
+        setVar(t.card, '--rx', (Math.round(-t.cy * t.max * 20) / 20).toFixed(2) + 'deg');
       });
 
-      /* hero avatar: one --hx/--hy pair tilts the layered pfp (name stays flat) */
-      heroCX += (heroTX - heroCX) * 0.08;
-      heroCY += (heroTY - heroCY) * 0.08;
-      if (Math.abs(heroTX - heroCX) > 0.005 || Math.abs(heroTY - heroCY) > 0.005) busy = true;
-      if (heroCard) {
-        heroCard.style.setProperty('--hx', heroCX.toFixed(3));
-        heroCard.style.setProperty('--hy', heroCY.toFixed(3));
+      /* scroll parallax from cached geometry; velocity skew */
+      if (scrollDirty) {
+        scrollDirty = false;
+        const vh = window.innerHeight;
+        const p = Math.max(0, Math.min(1, sy / Math.max(1, vh * 0.9)));
+        parAvatar = p * 20; parText = p * -11; parStats = p * -15;
+        const sceneScale = window.innerWidth <= 380 ? 0.76 : window.innerWidth <= 480 ? 0.86 : 1;
+        scenes.forEach(sc => {
+          const r = sc._rect;
+          if (!r) return;
+          const top = r.y - sy;
+          if (top + r.h < -90 || top > vh + 90) return;
+          sc._off = clamp1((top + r.h / 2 - vh / 2) / vh) * -17;
+          setT(sc, 'translate3d(0,' + (Math.round(sc._off * 2) / 2).toFixed(1) +
+            'px,0) scale(' + sceneScale + ')');
+        });
+        headings.forEach(h => {
+          const r = h._rect;
+          if (r) {
+            const par = clamp1(((r.y - sy) + r.h / 2 - vh / 2) / vh) * -10;
+            if (Math.abs(par - (h._par || 0)) > 0.4) h._parDirty = true;
+            h._par = par;
+          }
+        });
+      }
+      skew += (skewTarget - skew) * 0.14;
+      skewTarget *= 0.90;
+      if (Math.abs(skew) < 0.01 && Math.abs(skewTarget) < 0.01) { skew = 0; skewTarget = 0; }
+      else busy = true;
+      const skewQ = Math.round(skew * 100) / 100;
+      if (skewQ !== skewShown) {
+        skewShown = skewQ;
+        document.documentElement.style.setProperty('--vel-skew', skewQ.toFixed(2) + 'deg');
+        headings.forEach(h => setT(h, 'translate3d(0,' +
+          (Math.round((h._par || 0) * 2) / 2).toFixed(1) + 'px,0) skewY(' + skewQ.toFixed(2) + 'deg)'));
+        if (channelList) setT(channelList, skewQ ? 'skewY(' + skewQ.toFixed(2) + 'deg)' : '');
+      } else if (headings.some(h => h._parDirty)) {
+        headings.forEach(h => {
+          h._parDirty = false;
+          setT(h, 'translate3d(0,' + (Math.round((h._par || 0) * 2) / 2).toFixed(1) +
+            'px,0) skewY(' + skewQ.toFixed(2) + 'deg)');
+        });
       }
 
-      /* proximity: numbers near the pointer lift and grow a breath */
+      /* hero avatar tilt + counter-drift, scroll offsets folded in */
+      heroVX = (heroVX + (heroTX - heroCX) * 0.06) * 0.84;
+      heroVY = (heroVY + (heroTY - heroCY) * 0.06) * 0.84;
+      heroCX += heroVX; heroCY += heroVY;
+      if (Math.abs(heroTX - heroCX) < 0.004 && Math.abs(heroVX) < 0.004) { heroCX = heroTX; heroVX = 0; }
+      if (Math.abs(heroTY - heroCY) < 0.004 && Math.abs(heroVY) < 0.004) { heroCY = heroTY; heroVY = 0; }
+      if (heroCX !== heroTX || heroCY !== heroTY) busy = true;
+      setVar(heroCard, '--hx', q2(heroCX));
+      setVar(heroCard, '--hy', q2(heroCY));
+      setT(avatarBox, 'translate3d(' + q1(heroCX * 6) + 'px,' + q1(parAvatar + heroCY * 4) + 'px,0)');
+      setT(heroText, 'translate3d(' + q1(heroCX * -5) + 'px,' + q1(parText + heroCY * -3) + 'px,0)');
+      setT(heroStats, 'translate3d(' + q1(heroCX * 3) + 'px,' + q1(parStats) + 'px,0)');
+
+      /* proximity lift on numbers near the pointer */
       prox.forEach(pr => {
         let target = 0;
-        if (mouseX > -9000) {
-          const r = pr.el.getBoundingClientRect();
-          const dx = mouseX - (r.left + r.width / 2);
-          const dy = mouseY - (r.top + r.height / 2);
-          target = Math.max(0, 1 - Math.hypot(dx, dy) / 310);
-          target = target * target;
+        if (mouseX > -9000 && pr.rect) {
+          const dx = mouseX - pr.rect.cx;
+          const dy = mouseY - (pr.rect.cy - sy);
+          if (dx * dx + dy * dy < 390 * 390) {
+            target = Math.max(0, 1 - Math.hypot(dx, dy) / 390);
+            target = target * target;
+          }
         }
         pr.k += (target - pr.k) * 0.16;
-        if (Math.abs(target - pr.k) > 0.004) busy = true;
-        if (pr.k < 0.003 && target === 0) {
-          if (pr.el.style.transform) pr.el.style.transform = '';
-          pr.k = 0;
-        } else if (pr.isIndex) {
-          pr.el.style.transform = 'translate3d(' + (pr.k * 7).toFixed(2) + 'px,' +
-            (-pr.k * 3).toFixed(2) + 'px,0) scale(' + (1 + pr.k * 0.22).toFixed(3) + ')';
+        if (Math.abs(target - pr.k) < 0.004) pr.k = target;
+        else busy = true;
+        if (pr.k === 0) { pr.ox = 0; pr.oy = 0; setT(pr.el, ''); }
+        else if (pr.isIndex) {
+          pr.ox = pr.k * 9; pr.oy = -pr.k * 4;
+          setT(pr.el, 'translate3d(' + q1(pr.ox) + 'px,' + q1(pr.oy) + 'px,0) scale(' +
+            (Math.round((1 + pr.k * 0.3) * 1000) / 1000).toFixed(3) + ')');
         } else {
-          pr.el.style.transform = 'translate3d(0,' + (-pr.k * 5).toFixed(2) +
-            'px,0) scale(' + (1 + pr.k * 0.13).toFixed(3) + ')';
+          pr.ox = 0; pr.oy = -pr.k * 7;
+          setT(pr.el, 'translate3d(0,' + q1(pr.oy) + 'px,0) scale(' +
+            (Math.round((1 + pr.k * 0.18) * 1000) / 1000).toFixed(3) + ')');
         }
       });
 
-      if (busy) rafId = requestAnimationFrame(fxTick);
+      return busy;
     }
-    function fxWake() { if (rafId === null) rafId = requestAnimationFrame(fxTick); }
+    const fxWake = () => window.__dustLoop.wake();
+    window.__dustLoop.add(fxTick);
 
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return;
@@ -480,16 +706,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const fxOff = () => {
       mouseX = -9999; mouseY = -9999;
+      heroTX = 0; heroTY = 0;
+      tilts.forEach(t => { t.tx = 0; t.ty = 0; });
       spots.forEach(el => el.classList.remove('is-lit'));
       fxWake();
     };
     document.documentElement.addEventListener('pointerleave', fxOff);
     window.addEventListener('blur', fxOff);
 
-    spots.forEach(el => {
+    if (fineHover.matches) spots.forEach(el => {
+      el.addEventListener('pointerenter', () => {
+        el._spotRect = el.getBoundingClientRect();
+      }, { passive: true });
       el.addEventListener('pointermove', (e) => {
         if (e.pointerType === 'touch') return;
-        const r = el.getBoundingClientRect();
+        const r = el._spotRect || (el._spotRect = el.getBoundingClientRect());
         pendingSpot = {
           el,
           x: ((e.clientX - r.left) / r.width) * 100,
@@ -505,30 +736,33 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     /* MORE WORK: archive number scrambles briefly on hover, then settles */
-    document.querySelectorAll('.project-row').forEach(row => {
+    if (fineHover.matches) document.querySelectorAll('.project-row').forEach(row => {
       const idx = row.querySelector('.project-index');
       if (!idx) return;
       const finalText = idx.textContent.trim();
       let timer = null;
       const settle = () => { clearInterval(timer); timer = null; idx.textContent = finalText; };
       row.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'touch') return;
+        if (e.pointerType === 'touch' || timer) return;
         let frame = 0;
         clearInterval(timer);
         timer = setInterval(() => {
           frame += 1;
           idx.textContent = finalText.split('').map((ch, i) =>
-            frame > i * 3 + 4 ? ch : String(Math.floor(Math.random() * 10))).join('');
-          if (frame > 11) settle();
-        }, 36);
+            frame > i * 4 + 5 ? ch : String(Math.floor(Math.random() * 10))).join('');
+          if (frame > 15) settle();
+        }, 30);
       });
       row.addEventListener('pointerleave', settle);
     });
 
-    tilts.forEach(t => {
+    if (fineHover.matches) tilts.forEach(t => {
+      t.card.addEventListener('pointerenter', () => {
+        t.rect = t.card.getBoundingClientRect();
+      }, { passive: true });
       t.card.addEventListener('pointermove', (e) => {
         if (e.pointerType === 'touch') return;
-        const r = t.card.getBoundingClientRect();
+        const r = t.rect || (t.rect = t.card.getBoundingClientRect());
         t.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
         t.ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
         fxWake();
@@ -539,37 +773,36 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    magnets.forEach(m => {
-      m.el.addEventListener('pointermove', (e) => {
-        if (e.pointerType === 'touch') return;
-        const r = m.el.getBoundingClientRect();
-        const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
-        const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
-        m.tx = Math.max(-m.max, Math.min(m.max, nx * m.max));
-        m.ty = Math.max(-m.max, Math.min(m.max, ny * m.max * 0.7));
-        m.active = true;
-        fxWake();
-      }, { passive: true });
-      m.el.addEventListener('pointerleave', () => {
-        m.tx = 0; m.ty = 0; m.active = false;
-        fxWake();
-      });
-    });
+    /* magnetic targets are driven from the tick (nearest-wins), so no
+       per-element listeners; scroll feeds parallax + skew into the
+       same loop, on touch devices too */
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY || 0;
+      skewTarget = Math.max(-2, Math.min(2, (y - lastScrollY) * 0.055));
+      lastScrollY = y;
+      scrollDirty = true;
+      fxWake();
+    }, { passive: true });
+    window.addEventListener('resize', () => { scrollDirty = true; fxWake(); });
 
-    if (heroCard) {
-      heroCard.addEventListener('pointermove', (e) => {
+    /* the whole hero section steers the avatar, not just the card */
+    if (heroCard && heroSection && fineHover.matches) {
+      heroSection.addEventListener('pointermove', (e) => {
         if (e.pointerType === 'touch') return;
-        const r = heroCard.getBoundingClientRect();
-        const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
-        const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-        heroTX = nx; heroTY = ny;
+        if (!heroRectDoc) fxMeasure();
+        const r = heroRectDoc;
+        if (!r) return;
+        const top = r.y - (window.scrollY || 0);
+        heroTX = clamp1(((e.clientX - r.x) / r.w) * 2 - 1);
+        heroTY = clamp1(((e.clientY - top) / r.h) * 2 - 1);
         fxWake();
       }, { passive: true });
-      heroCard.addEventListener('pointerleave', () => {
+      heroSection.addEventListener('pointerleave', () => {
         heroTX = 0; heroTY = 0;
         fxWake();
       });
     }
+    fxWake();
   }
 
 });
@@ -662,4 +895,903 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('resize', function () {
     if (open && window.innerWidth > 768) setOpen(false, false);
   });
+})();
+/* Alive layer v2 — ambient dust, weight-wave name, physics chips,
+   cursor preview, word-fill, velocity marquee, inertial scroll.
+   One rAF drives everything here; it idles down when nothing is
+   visible/moving. Reduced-motion: none of it runs, page stays whole. */
+(function () {
+  'use strict';
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var lerp = function (a, b, t) { return a + (b - a) * t; };
+
+  /* ---------- name weight-wave (flat, readable, SR intact) ---------- */
+  var title = document.querySelector('.hero-title');
+  var letters = [];
+  if (title) {
+    title.setAttribute('aria-label', 'dust.pth');
+    var parts = [['dust', 'title-face'], ['.pth', 'title-accent']];
+    title.textContent = '';
+    parts.forEach(function (part) {
+      var wrap = document.createElement('span');
+      wrap.className = part[1]; wrap.setAttribute('aria-hidden', 'true');
+      part[0].split('').forEach(function (ch) {
+        var s = document.createElement('span');
+        s.className = 'name-letter'; s.textContent = ch;
+        wrap.appendChild(s);
+        s.style.setProperty('--d', (letters.length * 0.16).toFixed(2) + 's');
+        letters.push({ el: s, w: 650, cx: 0 });
+      });
+      title.appendChild(wrap);
+    });
+  }
+  function measureLetters() {
+    letters.forEach(function (L) {
+      var r = L.el.getBoundingClientRect();
+      L.cx = r.left + r.width / 2;
+    });
+  }
+
+  /* ---------- about word-fill ---------- */
+  var words = [];
+  document.querySelectorAll('.about-text').forEach(function (p) {
+    var walker = [];
+    (function collect(node, key) {
+      Array.prototype.forEach.call(node.childNodes, function (n) {
+        if (n.nodeType === 3) walker.push({ node: n, key: key });
+        else if (n.nodeType === 1) collect(n, key || n.tagName === 'STRONG' || n.tagName === 'EM');
+      });
+    })(p, false);
+    walker.forEach(function (item) {
+      var frag = document.createDocumentFragment();
+      item.node.textContent.split(/(\s+)/).forEach(function (tok) {
+        if (!tok) return;
+        if (/^\s+$/.test(tok)) { frag.appendChild(document.createTextNode(tok)); return; }
+        var s = document.createElement('span');
+        s.className = 'w' + (item.key ? ' key' : '');
+        s.textContent = tok;
+        frag.appendChild(s);
+        words.push(s);
+      });
+      item.node.parentNode.replaceChild(frag, item.node);
+    });
+  });
+  var aboutCard = document.querySelector('.about-card');
+  var wordsOn = -1, aboutVisible = false, aboutDocTop = 0, aboutMeasured = false;
+  function measureAbout() {
+    if (!aboutCard) return;
+    var y = 0, n = aboutCard;
+    while (n) { y += n.offsetTop || 0; n = n.offsetParent; }
+    aboutDocTop = y;
+    aboutMeasured = true;
+  }
+  function updateWords() {
+    if (!aboutCard || !words.length) return;
+    if (!aboutMeasured) measureAbout();
+    var top = aboutDocTop - (window.scrollY || 0);
+    var vh = window.innerHeight;
+    /* fill across the card's travel through the middle of the viewport;
+       fully lit well before it leaves, never pinned */
+    var prog = clamp((vh * 0.98 - top) / (vh * 0.52), 0, 1);
+    var on = Math.round(prog * words.length);
+    if (on === wordsOn) return;
+    var lo = Math.min(wordsOn, on), hi = Math.max(wordsOn, on);
+    for (var i = Math.max(0, lo); i < hi; i++) words[i].classList.toggle('on', i < on);
+    wordsOn = on;
+  }
+  if (reduced.matches) words.forEach(function (w) { w.classList.add('on'); });
+
+  if (reduced.matches) return; /* everything below is motion */
+
+  /* ---------- shared state ---------- */
+  var mouseX = -9999, mouseY = -9999, lastPointerAt = 0;
+  var heroVisible = true, stackVisible = false, marqueeVisible = true;
+  var scrollVel = 0, lastScrollY = window.scrollY || 0;
+  /* Rust/WASM core (assets/iciclee_physics.wasm): chip physics + dust.
+     Loaded async; until it lands (or if it fails) the optimized JS
+     simulation below runs the same show. One wasm instance per chip
+     well plus one for dust, pre-instantiated at load. */
+  var wasmMod = null, wasmDust = null, wasmWells = [];
+  var wasmReady = false, wasmFailed = false, wasmLoadStart = performance.now();
+  function loadWasm() {
+    if (!window.WebAssembly || !window.fetch) { wasmFailed = true; return; }
+    var url = 'assets/iciclee_physics.wasm';
+    var viaBuffer = function () {
+      return fetch(url).then(function (r) {
+        if (!r.ok) throw new Error('wasm ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (b) { return WebAssembly.compile(b); });
+    };
+    var compiled = (WebAssembly.compileStreaming
+      ? WebAssembly.compileStreaming(fetch(url)).catch(viaBuffer)
+      : viaBuffer());
+    compiled.then(function (mod) {
+      wasmMod = mod;
+      var jobs = [WebAssembly.instantiate(mod, {})];
+      for (var i = 0; i < 3; i++) jobs.push(WebAssembly.instantiate(mod, {}));
+      return Promise.all(jobs);
+    }).then(function (insts) {
+      wasmDust = insts[0].exports;
+      /* exports objects are not extensible: wrap them for bookkeeping */
+      wasmWells = insts.slice(1).map(function (inst) {
+        return { ex: inst.exports, claimed: false, sizes: '' };
+      });
+      wasmReady = true;
+      initWasmDust();
+      wake();
+    }).catch(function () { wasmFailed = true; wasmMod = null; });
+  }
+
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return;
+    mouseX = e.clientX; mouseY = e.clientY; lastPointerAt = performance.now();
+    wake();
+  }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', function () {
+    mouseX = -9999; mouseY = -9999; wake();
+  });
+
+  function observe(el, cb) {
+    if (!el || !('IntersectionObserver' in window)) { cb(true); return; }
+    new IntersectionObserver(function (en) { cb(en[0].isIntersecting); wake(); },
+      { threshold: 0.04 }).observe(el);
+  }
+  observe(document.getElementById('hero'), function (v) {
+    heroVisible = v;
+    document.body.classList.toggle('hero-off', !v);
+  });
+  observe(document.getElementById('stack'), function (v) { stackVisible = v; maybeDropChips(); });
+  observe(document.querySelector('.marquee'), function (v) {
+    marqueeVisible = v;
+    if (typeof marqueeAnim !== 'undefined' && marqueeAnim) {
+      if (v) marqueeAnim.play(); else marqueeAnim.pause();
+    }
+  });
+  observe(aboutCard, function (v) { aboutVisible = v; });
+
+  /* ---------- inertial scroll (desktop wheel only; touch native) ---------- */
+  var smooth = { on: false, target: 0, current: 0, animating: false, anchor: false };
+  function maxScroll() {
+    return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  }
+  function smoothEnabled() {
+    return fine.matches && window.innerWidth > 768 &&
+      !document.body.classList.contains('drawer-lock');
+  }
+  window.addEventListener('wheel', function (e) {
+    if (!smoothEnabled() || e.ctrlKey || e.metaKey) return;
+    var dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? window.innerHeight : 1);
+    if (!dy) return;
+    e.preventDefault();
+    if (!smooth.animating) { smooth.current = window.scrollY; smooth.target = window.scrollY; }
+    smooth.anchor = false;
+    smooth.target = clamp(smooth.target + dy, 0, maxScroll());
+    smooth.animating = true;
+    wake();
+  }, { passive: false });
+  /* keyboard / scrollbar / touch scrolling resyncs the target */
+  window.addEventListener('scroll', function () {
+    var y = window.scrollY || 0;
+    scrollVel = scrollVel * 0.7 + (y - lastScrollY) * 0.3;
+    lastScrollY = y;
+    if (!smooth.animating) { smooth.current = y; smooth.target = y; }
+    wake();
+  }, { passive: true });
+  /* animated anchors; latest click wins, spy locked until arrival */
+  document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var id = a.getAttribute('href').slice(1);
+      var el = id && document.getElementById(id);
+      if (!el) return;
+      var nav = a.getAttribute('data-nav');
+      if (nav && window.__setActiveNav) window.__setActiveNav(nav);
+      if (!smoothEnabled()) return; /* mobile/reduced: native smooth CSS */
+      e.preventDefault();
+      var pad = window.innerWidth <= 768 ? 72 : 24;
+      var top = el.getBoundingClientRect().top + window.scrollY - (id === 'hero' ? 0 : pad);
+      if (!smooth.animating) { smooth.current = window.scrollY; }
+      smooth.target = clamp(top, 0, maxScroll());
+      smooth.animating = true;
+      smooth.anchor = true;
+      if (window.__setSpyLock) window.__setSpyLock(true);
+      try { history.pushState(null, '', '#' + id); } catch (err) {}
+      wake();
+    });
+  });
+  ['touchmove', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function () {
+      if (smooth.animating) {
+        smooth.animating = false; smooth.anchor = false;
+        if (window.__setSpyLock) window.__setSpyLock(false);
+      }
+    }, { passive: true });
+  });
+
+  /* ---------- dust (Rust/WASM step, JS fallback, 30fps draw) ----------
+     Motes are soft dots: canvas runs at DPR 1 and redraws at 30fps,
+     fills batched into two colors with globalAlpha — the clear+fill
+     of a full-hero canvas was the single biggest paint cost. */
+  var canvas = document.getElementById('dustCanvas');
+  var ctx = canvas && canvas.getContext('2d', { alpha: true });
+  var heroSection = document.getElementById('hero');
+  var motes = [], bursts = [], dustW = 0, dustH = 0, moteCount = 0;
+  var heroDocX = 0, heroDocY = 0, dustAcc = 0, wasmDustSize = '';
+  function sizeDust() {
+    if (!canvas || !heroSection) return;
+    var r = heroSection.getBoundingClientRect();
+    heroDocX = r.left; heroDocY = r.top + (window.scrollY || 0);
+    dustW = r.width; dustH = r.height + 60;
+    canvas.width = Math.round(dustW); canvas.height = Math.round(dustH);
+    var n = window.innerWidth <= 768 ? 26 : 46;
+    if (n !== moteCount) {
+      moteCount = n;
+      motes = [];
+      for (var i = 0; i < n; i++) motes.push(newMote(true));
+      wasmDustSize = '';
+    }
+    initWasmDust();
+  }
+  function initWasmDust() {
+    if (!wasmDust || !moteCount) return;
+    var key = moteCount + 'x' + Math.round(dustW) + 'x' + Math.round(dustH);
+    if (key === wasmDustSize) return;
+    /* re-seeding jumps the field; only do it on a real size change */
+    var prev = wasmDustSize.split('x');
+    if (prev.length === 3 && prev[0] === String(moteCount) &&
+        Math.abs(+prev[1] - dustW) < 60 && Math.abs(+prev[2] - dustH) < 60) return;
+    wasmDustSize = key;
+    wasmDust.dust_init(moteCount, dustW, dustH);
+  }
+  function newMote(anywhere) {
+    return {
+      x: Math.random() * dustW,
+      y: anywhere ? Math.random() * dustH : dustH + 4,
+      r: 0.6 + Math.random() * 1.7,
+      vy: -(4 + Math.random() * 11),
+      sway: Math.random() * Math.PI * 2,
+      swayAmp: 4 + Math.random() * 9,
+      a: 0.05 + Math.random() * 0.17,
+      brick: Math.random() < 0.34,
+      ox: 0, oy: 0
+    };
+  }
+  function dustColors() {
+    var braun = document.body.getAttribute('data-theme') === 'braun';
+    return braun ? ['rgb(90,82,70)', 'rgb(166,43,58)']
+                 : ['rgb(243,234,222)', 'rgb(217,107,122)'];
+  }
+  function drawDust(dt, now) {
+    if (!ctx || !heroVisible) return;
+    ctx.clearRect(0, 0, dustW, dustH);
+    var px = mouseX - heroDocX;
+    var py = mouseY - (heroDocY - (window.scrollY || 0)) + 30;
+    var colors = dustColors();
+    var pass, i;
+    if (wasmDust) {
+      wasmDust.dust_step(dt, mouseX > -9000 ? px : -9999, mouseY > -9000 ? py : -9999);
+      var out = new Float32Array(wasmDust.memory.buffer,
+        wasmDust.dust_out(), wasmDust.dust_count() * 4);
+      for (pass = 0; pass < 2; pass++) {
+        ctx.fillStyle = colors[pass];
+        for (i = 0; i < moteCount; i++) {
+          if ((i % 3 === 0 ? 1 : 0) !== pass) continue;
+          ctx.globalAlpha = Math.min(0.22, out[i * 4 + 3] * 0.2);
+          ctx.beginPath();
+          ctx.arc(out[i * 4], out[i * 4 + 1], out[i * 4 + 2], 0, 6.2832);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      return;
+    }
+    /* JS fallback: same drift/repel/twinkle, batched fills */
+    for (i = 0; i < motes.length; i++) {
+      var m = motes[i];
+      m.y += m.vy * dt;
+      m.sway += dt * 0.55;
+      var dx = m.x - px, dy = m.y - py;
+      var d2 = dx * dx + dy * dy;
+      if (d2 < 12100 && d2 > 0.01) {
+        var d = Math.sqrt(d2), f = (1 - d / 110) * 46 * dt;
+        m.ox += (dx / d) * f; m.oy += (dy / d) * f;
+      }
+      m.ox *= 0.94; m.oy *= 0.94;
+      if (m.y < -6) motes[i] = newMote(false);
+      m.rx = m.x + Math.sin(m.sway) * m.swayAmp + m.ox;
+      m.ry = m.y + m.oy;
+      m.ra = m.a * (0.75 + 0.25 * Math.sin(now / 900 + m.sway * 3));
+    }
+    for (pass = 0; pass < 2; pass++) {
+      ctx.fillStyle = colors[pass];
+      for (i = 0; i < motes.length; i++) {
+        var mm = motes[i];
+        if ((mm.brick ? 1 : 0) !== pass) continue;
+        ctx.globalAlpha = mm.ra;
+        ctx.beginPath();
+        ctx.arc(mm.rx, mm.ry, mm.r, 0, 6.2832);
+        ctx.fill();
+      }
+      for (i = 0; i < bursts.length; i++) {
+        var b = bursts[i];
+        if ((b.brick ? 1 : 0) !== pass) continue;
+        ctx.globalAlpha = clamp(b.life, 0, 1) * 0.5;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    for (i = bursts.length - 1; i >= 0; i--) {
+      var bb = bursts[i];
+      bb.life -= dt;
+      bb.x += bb.vx * dt; bb.y += bb.vy * dt;
+      bb.vx *= 0.93; bb.vy = bb.vy * 0.93 - 14 * dt;
+      if (bb.life <= 0) bursts.splice(i, 1);
+    }
+  }
+  var avatar = document.getElementById('avatarPlay');
+  var popping = false;
+  function avatarBurst() {
+    if (window.__dustPlay) window.__dustPlay('pop');
+    if (avatar && !popping) {
+      popping = true;
+      avatar.classList.remove('avatar-pop');
+      void avatar.offsetWidth;
+      avatar.classList.add('avatar-pop');
+      setTimeout(function () { avatar.classList.remove('avatar-pop'); popping = false; }, 760);
+    }
+    if (!ctx || !avatar) { wake(); return; }
+    var ar = avatar.getBoundingClientRect();
+    var cx = ar.left - heroDocX + ar.width / 2;
+    var cy = ar.top - (heroDocY - (window.scrollY || 0)) + ar.height / 2 + 30;
+    if (wasmDust) {
+      wasmDust.dust_burst(cx, cy, 26);
+    } else if (bursts.length <= 90) {
+      for (var i = 0; i < 26; i++) {
+        var ang = Math.random() * Math.PI * 2;
+        var sp = 34 + Math.random() * 105;
+        bursts.push({
+          x: cx, y: cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 26,
+          r: 0.8 + Math.random() * 1.9, life: 0.7 + Math.random() * 0.7,
+          brick: Math.random() < 0.45
+        });
+      }
+    }
+    wake();
+  }
+  if (avatar) {
+    avatar.addEventListener('click', avatarBurst);
+    avatar.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); avatarBurst(); }
+    });
+  }
+
+  /* ---------- marquee ---------- */
+  var track = document.getElementById('marqueeTrack');
+  var marqueeHalf = 0, marqueeAnim = null, marqueeRate = 1;
+  function measureMarquee() {
+    if (!track || !track.animate) return;
+    var half = track.scrollWidth / 2;
+    if (!half || Math.abs(half - marqueeHalf) < 2) return;
+    marqueeHalf = half;
+    if (marqueeAnim) marqueeAnim.cancel();
+    marqueeAnim = track.animate(
+      [{ transform: 'translate3d(0,0,0)' },
+       { transform: 'translate3d(' + (-half) + 'px,0,0)' }],
+      { duration: half / 26 * 1000, iterations: Infinity, easing: 'linear' });
+    marqueeAnim.playbackRate = marqueeRate;
+  }
+
+  /* ---------- MORE WORK cursor preview ---------- */
+  var preview = document.getElementById('rowPreview');
+  var archive = document.querySelector('.project-archive');
+  var pv = { x: 0, y: 0, vx: 0, vy: 0, s: 0.92, o: 0, on: false, seeded: false };
+  if (preview && archive && fine.matches) {
+    archive.querySelectorAll('.project-row').forEach(function (row) {
+      row.addEventListener('pointerenter', function (e) {
+        if (e.pointerType === 'touch') return;
+        archive.classList.add('has-hover');
+        archive.querySelectorAll('.project-row').forEach(function (r) {
+          r.classList.toggle('is-hover', r === row);
+        });
+        var q = function (sel) { var n = row.querySelector(sel); return n ? n.textContent.trim() : ''; };
+        preview.querySelector('.rp-title').textContent = q('.project-title');
+        preview.querySelector('.rp-role').textContent = q('.row-role');
+        preview.querySelector('.rp-stack').textContent = q('.row-stack');
+        if (!pv.seeded) { pv.x = e.clientX + 26; pv.y = e.clientY - 70; pv.seeded = true; }
+        pv.on = true;
+        preview.classList.add('is-on');
+        wake();
+      });
+      row.addEventListener('pointerleave', function () {
+        row.classList.remove('is-hover');
+      });
+    });
+    archive.addEventListener('pointerleave', function () {
+      archive.classList.remove('has-hover');
+      pv.on = false;
+      wake();
+    });
+  }
+  function stepPreview(dt) {
+    if (!preview) return false;
+    var tx = clamp(mouseX + 28, 12, window.innerWidth - 244);
+    var ty = clamp(mouseY - 78, 12, window.innerHeight - 196);
+    /* spring with lag: the panel chases, tilts with its own velocity */
+    pv.vx = (pv.vx + (tx - pv.x) * 0.055) * 0.80;
+    pv.vy = (pv.vy + (ty - pv.y) * 0.055) * 0.80;
+    pv.x += pv.vx; pv.y += pv.vy;
+    pv.o = lerp(pv.o, pv.on ? 1 : 0, 1 - Math.pow(0.0018, dt));
+    pv.s = lerp(pv.s, pv.on ? 1 : 0.92, 1 - Math.pow(0.0018, dt));
+    var rot = clamp(pv.vx * 0.14, -5, 5);
+    var pStr = 'translate3d(' + pv.x.toFixed(1) + 'px,' + pv.y.toFixed(1) +
+      'px,0) rotate(' + rot.toFixed(2) + 'deg) scale(' + pv.s.toFixed(3) + ')';
+    if (preview._lastT !== pStr) { preview._lastT = pStr; preview.style.transform = pStr; }
+    var oStr = pv.o.toFixed(3);
+    if (preview._lastO !== oStr) { preview._lastO = oStr; preview.style.opacity = oStr; }
+    if (!pv.on && pv.o < 0.02) {
+      preview.classList.remove('is-on');
+      pv.seeded = false;
+      return false;
+    }
+    return true;
+  }
+
+  /* ---------- physics chips (Rust/WASM per well, JS fallback) ----------
+     The pile sleeps once it settles: no step, no DOM writes, until a
+     drag, drop, tidy, or resize wakes it. Transform writes are
+     skipped when the rounded string is unchanged. */
+  var chipBtn = document.getElementById('chipToggleBtn');
+  var chipHint = document.querySelector('.chip-hint');
+  var wells = [];
+  var chipsMode = 'grid'; /* grid | physics | tidying */
+  var chipsDroppedOnce = false;
+  var chipsAsleep = false, chipsIdleFrames = 0;
+  document.querySelectorAll('.stack-card').forEach(function (card) {
+    var list = card.querySelector('.tech-tags-list');
+    if (!list) return;
+    wells.push({
+      card: card, list: list, bodies: [], wasm: null,
+      chips: Array.prototype.slice.call(list.querySelectorAll('.tech-tag'))
+    });
+  });
+  function chipsAllowed() { return window.innerWidth > 768; }
+  function layoutShifted() {
+    if (window.__fxInvalidate) window.__fxInvalidate();
+    if (window.__spyInvalidate) window.__spyInvalidate();
+    aboutMeasured = false;
+  }
+  /* claim a pre-instantiated wasm instance for this well; chip sizes
+     are registered once per instance (the ABI has no reset), so an
+     instance whose sizes no longer match is retired to JS fallback
+     for this drop and replaced in the pool for the next one */
+  function claimWasmWell(well) {
+    if (!wasmReady) return null;
+    var sizes = well.bodies.map(function (b) {
+      return Math.round(b.w) + 'x' + Math.round(b.h);
+    }).join(',');
+    for (var k = 0; k < wasmWells.length; k++) {
+      var inst = wasmWells[k];
+      if (inst.claimed) continue;
+      if (inst.ex.chips_count() === 0) {
+        well.bodies.forEach(function (b) { inst.ex.chips_add(b.w, b.h); });
+        inst.sizes = sizes;
+      } else if (inst.ex.chips_count() !== well.bodies.length || inst.sizes !== sizes) {
+        continue;
+      }
+      inst.claimed = true;
+      return inst;
+    }
+    if (wasmMod) {
+      WebAssembly.instantiate(wasmMod, {}).then(function (inst) {
+        wasmWells.push({ ex: inst.exports, claimed: false, sizes: '' });
+      }).catch(function () {});
+    }
+    return null;
+  }
+  function dropChips() {
+    if (chipsMode !== 'grid' || !chipsAllowed()) return;
+    chipsMode = 'physics';
+    chipsDroppedOnce = true;
+    chipsAsleep = false; chipsIdleFrames = 0;
+    wells.forEach(function (well) {
+      var listR = well.list.getBoundingClientRect();
+      var gridH = listR.height;
+      var wellH = Math.min(236, Math.max(gridH + 64, 208));
+      var starts = well.chips.map(function (chip) {
+        var r = chip.getBoundingClientRect();
+        return { x: r.left - listR.left, y: r.top - listR.top, w: r.width, h: r.height };
+      });
+      well.list.style.height = wellH + 'px';
+      well.W = listR.width; well.H = wellH;
+      well.card.classList.add('physics-on');
+      well.bodies = well.chips.map(function (chip, i) {
+        var st = starts[i];
+        /* physics chips carry pill padding the grid chips do not */
+        chip.style.width = (st.w + 18) + 'px'; chip.style.height = st.h + 'px';
+        chip.style.left = '0px'; chip.style.top = '0px';
+        var b = {
+          el: chip, x: st.x, y: st.y - 14 - i * 6, w: st.w + 18, h: st.h,
+          vx: (Math.random() - 0.5) * 60, vy: 0,
+          a: (Math.random() - 0.5) * 0.14, ra: 0, va: 0, drag: false, _lastT: ''
+        };
+        b.ra = b.a;
+        chip._body = b;
+        return b;
+      });
+      well.wasm = claimWasmWell(well);
+      if (well.wasm) {
+        well.wasm.ex.chips_init(well.W, well.H);
+        well.bodies.forEach(function (b, i) {
+          /* seed at the grid spot with a nudge so the pile scatters */
+          well.wasm.ex.chips_tidy_to(i,
+            clamp(b.x + (Math.random() - 0.5) * 100, 0, Math.max(0, well.W - b.w)),
+            b.y - i * 8);
+        });
+      }
+    });
+    if (chipBtn) chipBtn.textContent = 'Tidy chips';
+    if (chipHint) chipHint.textContent = 'Drag & throw the skill chips';
+    layoutShifted();
+    wake();
+  }
+  function tidyChips() {
+    if (chipsMode !== 'physics') return;
+    chipsMode = 'tidying';
+    wells.forEach(function (well) {
+      if (well.wasm) { well.wasm.claimed = false; well.wasm = null; }
+      var current = well.bodies.map(function (b) { return { x: b.x, y: b.y, a: b.ra }; });
+      well.card.classList.remove('physics-on');
+      well.list.style.height = '';
+      var listR = well.list.getBoundingClientRect();
+      var targets = well.chips.map(function (chip) {
+        var r = chip.getBoundingClientRect();
+        return { x: r.left - listR.left, y: r.top - listR.top };
+      });
+      well.card.classList.add('physics-on', 'chips-tidying');
+      well.list.style.height = listR.height + 'px';
+      well.bodies.forEach(function (b, i) {
+        b.el.style.left = current[i].x + 'px';
+        b.el.style.top = current[i].y + 'px';
+        b.el.style.transform = 'rotate(' + current[i].a + 'rad)';
+      });
+      void well.list.offsetWidth;
+      well.bodies.forEach(function (b, i) {
+        b.el.style.left = targets[i].x + 'px';
+        b.el.style.top = targets[i].y + 'px';
+        b.el.style.transform = 'rotate(0rad)';
+      });
+    });
+    setTimeout(function () {
+      wells.forEach(function (well) {
+        well.card.classList.remove('physics-on', 'chips-tidying');
+        well.list.style.height = '';
+        well.chips.forEach(function (chip) {
+          chip.style.cssText = '';
+          chip._body = null;
+        });
+        well.bodies = [];
+      });
+      chipsMode = 'grid';
+      if (chipBtn) chipBtn.textContent = 'Drop chips';
+      if (chipHint) chipHint.textContent = 'Chips tidied — drop them again';
+      layoutShifted();
+    }, 700);
+  }
+  function maybeDropChips() {
+    if (!(stackVisible && !chipsDroppedOnce && chipsAllowed() &&
+          window.innerHeight <= 1500)) return;
+    /* give the wasm core a brief head start so the first drop is
+       already Rust; JS fallback takes over if it is slow or absent */
+    if (!wasmReady && !wasmFailed && performance.now() - wasmLoadStart < 700) {
+      setTimeout(maybeDropChips, 120);
+      return;
+    }
+    setTimeout(dropChips, 260);
+  }
+  if (chipBtn) {
+    chipBtn.textContent = 'Drop chips';
+    chipBtn.addEventListener('click', function () {
+      if (chipsMode === 'physics') tidyChips();
+      else if (chipsMode === 'grid') dropChips();
+      /* tidying: ignore spam, final state stays consistent */
+    });
+  }
+  /* drag & throw: pointer capture, velocity tracked, clamped.
+     WASM wells spring the held chip to the pointer (grab offset
+     compensated); JS wells move it directly. */
+  var dragBody = null, dragDX = 0, dragDY = 0, dragTrail = [];
+  var dragClientX = 0, dragClientY = 0, dragListDocX = 0, dragListDocY = 0;
+  document.addEventListener('pointerdown', function (e) {
+    if (chipsMode !== 'physics') return;
+    var chip = e.target.closest ? e.target.closest('.stack-card.physics-on .tech-tag') : null;
+    if (!chip || !chip._body) return;
+    e.preventDefault();
+    dragBody = chip._body;
+    dragBody.drag = true;
+    chipsAsleep = false; chipsIdleFrames = 0;
+    chip.classList.add('dragging');
+    try { chip.setPointerCapture(e.pointerId); } catch (err) {}
+    var well = wells.filter(function (w) { return w.bodies.indexOf(dragBody) > -1; })[0];
+    var lr = well.list.getBoundingClientRect();
+    dragBody.well = well;
+    dragBody.index = well.bodies.indexOf(dragBody);
+    dragListDocX = lr.left; dragListDocY = lr.top + (window.scrollY || 0);
+    dragDX = e.clientX - lr.left - dragBody.x;
+    dragDY = e.clientY - lr.top - dragBody.y;
+    dragClientX = e.clientX; dragClientY = e.clientY;
+    dragTrail = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+    dragBody.vx = 0; dragBody.vy = 0; dragBody.va = 0;
+    if (well.wasm) well.wasm.ex.chips_grab(dragBody.index);
+    wake();
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!dragBody) return;
+    dragClientX = e.clientX; dragClientY = e.clientY;
+    if (!dragBody.well.wasm) {
+      var lr = dragBody.well.list.getBoundingClientRect();
+      dragBody.x = clamp(e.clientX - lr.left - dragDX, 0, dragBody.well.W - dragBody.w);
+      dragBody.y = clamp(e.clientY - lr.top - dragDY, 0, dragBody.well.H - dragBody.h);
+      dragBody.a = lerp(dragBody.a, clamp((e.movementX || 0) * 0.004, -0.22, 0.22), 0.4);
+      dragBody.ra = dragBody.a;
+    }
+    dragTrail.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    if (dragTrail.length > 6) dragTrail.shift();
+    wake();
+  }, { passive: true });
+  function endDrag() {
+    if (!dragBody) return;
+    var now = performance.now();
+    var old = dragTrail[0];
+    var dt = Math.max(16, now - old.t) / 1000;
+    var last = dragTrail[dragTrail.length - 1];
+    var vx = clamp((last.x - old.x) / dt, -1250, 1250);
+    var vy = clamp((last.y - old.y) / dt, -1250, 1250);
+    if (dragBody.well.wasm) {
+      dragBody.well.wasm.ex.chips_release(dragBody.index, vx, vy);
+    } else {
+      dragBody.vx = vx; dragBody.vy = vy;
+      dragBody.va = clamp(vx * 0.0016, -3.2, 3.2);
+    }
+    dragBody.el.classList.remove('dragging');
+    dragBody.drag = false;
+    dragBody = null;
+    dragTrail = [];
+    chipsAsleep = false; chipsIdleFrames = 0;
+    wake();
+  }
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+
+  function wrapAngle(a) {
+    a = a % 6.2831853;
+    if (a > 3.1415927) a -= 6.2831853;
+    if (a < -3.1415927) a += 6.2831853;
+    return a;
+  }
+  function writeChip(b) {
+    var str = 'translate3d(' + b.x.toFixed(1) + 'px,' + b.y.toFixed(1) +
+      'px,0) rotate(' + b.ra.toFixed(3) + 'rad)';
+    if (b._lastT !== str) { b._lastT = str; b.el.style.transform = str; }
+  }
+  function stepWellJS(well, dt) {
+    var active = false;
+    var sub = 2, sdt = Math.min(dt, 0.033) / sub;
+    for (var s = 0; s < sub; s++) {
+      well.bodies.forEach(function (b) {
+        if (b.drag) { active = true; return; }
+        b.vy += 1750 * sdt;
+        b.vx *= (1 - 0.55 * sdt);
+        b.va *= (1 - 1.6 * sdt);
+        b.x += b.vx * sdt; b.y += b.vy * sdt; b.a += b.va * sdt;
+        if (b.x < 2) { b.x = 2; b.vx = Math.abs(b.vx) * 0.42; }
+        if (b.x > well.W - b.w - 2) { b.x = well.W - b.w - 2; b.vx = -Math.abs(b.vx) * 0.42; }
+        if (b.y < 2) { b.y = 2; b.vy = Math.abs(b.vy) * 0.35; }
+        if (b.y > well.H - b.h - 3) {
+          b.y = well.H - b.h - 3;
+          b.vy = Math.abs(b.vy) > 130 ? -Math.abs(b.vy) * 0.34 : 0;
+          b.vx *= (1 - 5.5 * sdt);
+          b.va *= (1 - 7 * sdt);
+          b.a = lerp(b.a, Math.round(b.a / Math.PI) * Math.PI, 6 * sdt);
+        }
+        b.a = clamp(b.a, -0.6, 0.6);
+        b.ra = b.a;
+        if (Math.abs(b.vx) > 4 || Math.abs(b.vy) > 4 || Math.abs(b.va) > 0.05) active = true;
+      });
+      for (var pass = 0; pass < 3; pass++)
+      for (var i = 0; i < well.bodies.length; i++) {
+        for (var j = i + 1; j < well.bodies.length; j++) {
+          var A = well.bodies[i], B = well.bodies[j];
+          var ox = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x);
+          var oy = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y);
+          if (ox <= 0 || oy <= 0) continue;
+          /* resting overlap is not motion: only real pushes keep
+             the pile awake, so it can actually fall asleep */
+          if (oy < ox) {
+            if (oy > 0.6) active = true;
+            var dirY = (A.y + A.h / 2) < (B.y + B.h / 2) ? -1 : 1;
+            var pushY = oy / 2 + 0.4;
+            if (!A.drag) A.y += dirY * pushY;
+            if (!B.drag) B.y -= dirY * pushY;
+            var relVy = A.vy - B.vy;
+            if (!A.drag) { A.vy -= relVy * 0.32; A.vx *= 0.94; }
+            if (!B.drag) { B.vy += relVy * 0.32; B.vx *= 0.94; }
+          } else {
+            if (ox > 0.6) active = true;
+            var dirX = (A.x + A.w / 2) < (B.x + B.w / 2) ? -1 : 1;
+            var pushX = ox / 2 + 0.4;
+            if (!A.drag) A.x += dirX * pushX;
+            if (!B.drag) B.x -= dirX * pushX;
+            var relVx = A.vx - B.vx;
+            if (!A.drag) A.vx -= relVx * 0.36;
+            if (!B.drag) B.vx += relVx * 0.36;
+          }
+        }
+      }
+    }
+    well.bodies.forEach(function (b) {
+      b.x = clamp(b.x, 0, Math.max(0, well.W - b.w));
+      b.y = clamp(b.y, 0, Math.max(0, well.H - b.h));
+    });
+    return active;
+  }
+  function stepPhysics(dt) {
+    if (chipsMode !== 'physics') return false;
+    var active = false;
+    wells.forEach(function (well) {
+      if (well.wasm) {
+        var px = -9999, py = -9999;
+        if (dragBody && dragBody.well === well) {
+          px = dragClientX - dragListDocX - dragDX + dragBody.w / 2;
+          py = dragClientY + (window.scrollY || 0) - dragListDocY - dragDY + dragBody.h / 2;
+        }
+        well.wasm.ex.chips_step(dt, px, py);
+        var out = new Float32Array(well.wasm.ex.memory.buffer,
+          well.wasm.ex.chips_out(), well.bodies.length * 3);
+        well.bodies.forEach(function (b, i) {
+          /* separation can push a chip past the wall after the wasm
+             wall clamp; keep the rendered chip inside the well */
+          var nx = clamp(out[i * 3], 0, Math.max(0, well.W - b.w));
+          var ny = clamp(out[i * 3 + 1], 0, Math.max(0, well.H - b.h));
+          if (Math.abs(nx - b.x) > 0.02 || Math.abs(ny - b.y) > 0.02) active = true;
+          b.x = nx; b.y = ny;
+          /* wasm angle is unclamped; render a smoothed, clamped tilt
+             so resting chips lie flat like the JS simulation */
+          var target = clamp(wrapAngle(out[i * 3 + 2]), -0.6, 0.6);
+          var dA = wrapAngle(target - b.ra);
+          b.ra += dA * Math.min(1, dt * 12);
+          if (Math.abs(dA) < 0.002) b.ra = target;
+          else if (Math.abs(dA) > 0.01) active = true;
+          writeChip(b);
+        });
+      } else {
+        if (stepWellJS(well, dt)) active = true;
+        well.bodies.forEach(writeChip);
+      }
+    });
+    return active || !!dragBody;
+  }
+
+  /* ---------- name wave step ---------- */
+  function stepName(now, dt) {
+    if (!letters.length || !title) return;
+    var pointerFresh = fine.matches && mouseX > -9000 && (now - lastPointerAt < 2600);
+    if (!pointerFresh) {
+      if (title.classList.contains('wave-pointer')) {
+        title.classList.remove('wave-pointer');
+        letters.forEach(function (L) {
+          L.el.style.fontVariationSettings = '';
+          L.el.style.fontWeight = '';
+          L.w = 650;
+        });
+      }
+      return; /* idle sweep is the CSS animation */
+    }
+    if (!title.classList.contains('wave-pointer')) {
+      title.classList.add('wave-pointer');
+      measureLetters();
+    }
+    letters.forEach(function (L) {
+      var d = Math.abs(mouseX - L.cx);
+      var target = 650 + 250 * Math.exp(-(d * d) / (2 * 95 * 95));
+      L.w = lerp(L.w, target, 1 - Math.pow(0.0001, dt));
+      var rounded = Math.round(L.w / 4) * 4;
+      if (L.shown !== rounded) {
+        L.shown = rounded;
+        L.el.style.fontVariationSettings = "'wght' " + rounded;
+        L.el.style.fontWeight = rounded;
+      }
+    });
+  }
+
+  /* ---------- main loop (shared rAF, see __dustLoop) ---------- */
+  function tick(now, dt) {
+    var busy = false;
+
+    /* inertial scroll: lerp ~0.1 per frame at 60fps, frame-rate safe */
+    if (smooth.animating) {
+      var k = 1 - Math.pow(1 - 0.10, dt * 60);
+      smooth.current = lerp(smooth.current, smooth.target, k);
+      if (Math.abs(smooth.target - smooth.current) < 0.45) {
+        smooth.current = smooth.target;
+        smooth.animating = false;
+        if (smooth.anchor) {
+          smooth.anchor = false;
+          if (window.__setSpyLock) window.__setSpyLock(false);
+        }
+      } else busy = true;
+      window.scrollTo(0, smooth.current);
+    }
+    scrollVel *= Math.pow(0.02, dt); /* decays fast when still */
+
+    if (heroVisible) {
+      dustAcc += dt;
+      if (dustAcc >= 1 / 30) {
+        drawDust(Math.min(dustAcc, 0.05), now);
+        dustAcc = 0;
+      }
+      stepName(now, dt);
+      busy = true; /* ambient dust is the idle heartbeat */
+    }
+    if (aboutVisible) updateWords();
+
+    if (marqueeAnim && marqueeVisible) {
+      var rate = 1 + Math.min(5, Math.abs(scrollVel) * 0.09);
+      if (Math.abs(rate - marqueeRate) > 0.06) {
+        marqueeRate = rate;
+        marqueeAnim.playbackRate = rate;
+      }
+      if (rate > 1.06) busy = true; /* keep easing the rate back down */
+    }
+    if (stepPreview(dt)) busy = true;
+    if (chipsMode === 'physics' && !chipsAsleep && (stackVisible || dragBody)) {
+      if (stepPhysics(dt)) {
+        busy = true;
+        chipsIdleFrames = 0;
+      } else if (++chipsIdleFrames > 18) {
+        chipsAsleep = true; /* pile settled: stop stepping entirely */
+      } else {
+        busy = true;
+      }
+    }
+    return busy;
+  }
+  function wake() { window.__dustLoop.wake(); }
+  window.__dustLoop.add(tick);
+
+  /* resize: debounced, physics clamps or tidies across the breakpoint */
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      sizeDust(); measureLetters(); measureMarquee();
+      layoutShifted();
+      if (chipsMode === 'physics') {
+        if (!chipsAllowed()) { tidyChips(); }
+        else wells.forEach(function (well) {
+          well.W = well.list.clientWidth;
+          if (well.wasm) well.wasm.ex.chips_init(well.W, well.H);
+          well.bodies.forEach(function (b) {
+            b.x = clamp(b.x, 0, Math.max(0, well.W - b.w));
+          });
+        });
+        chipsAsleep = false; chipsIdleFrames = 0;
+      }
+      smooth.target = clamp(smooth.target, 0, maxScroll());
+      wake();
+    }, 140);
+  });
+
+  sizeDust(); measureLetters(); measureMarquee(); measureAbout();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      measureLetters(); measureMarquee(); aboutMeasured = false;
+      layoutShifted(); updateWords(); wake();
+    });
+  }
+  updateWords();
+  loadWasm();
+  wake();
 })();
