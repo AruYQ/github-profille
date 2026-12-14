@@ -338,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
     };
-    setTimeout(typeStep, 2100);
+    setTimeout(typeStep, 700);
   }
 
   /* --------------------------------------------------------------------------
