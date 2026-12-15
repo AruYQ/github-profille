@@ -28,7 +28,6 @@ window.__dustLoop = (function () {
     wake: schedule
   };
 })();
-
 /* script.js from AruYQ/github-profille@master; only navbar spy/aria patched */
 /**
  * dust.pth (AruYQ) - Tactile Industrial Logic & Symmetrical Physics
@@ -124,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const prefersReduced = () =>
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function popToggle(el) {
-    if (!el || prefersReduced()) return;
+    if (!el) return;
     el.classList.remove('is-popping');
     void el.offsetWidth;
     el.classList.add('is-popping');
@@ -164,12 +163,11 @@ document.addEventListener('DOMContentLoaded', () => {
       /* whole-palette crossfade in place: every colour retargets from
          wherever it currently is, so spam clicks never blink, queue,
          or strand a half-swapped palette */
-      if (!prefersReduced()) {
-        document.documentElement.classList.add('theme-anim');
-        clearTimeout(themeAnimTimer);
-        themeAnimTimer = setTimeout(() =>
-          document.documentElement.classList.remove('theme-anim'), 540);
-      }
+      document.documentElement.classList.add('theme-anim');
+      clearTimeout(themeAnimTimer);
+      themeAnimTimer = setTimeout(() =>
+        document.documentElement.classList.remove('theme-anim'),
+        prefersReduced() ? 320 : 540);
       const next = applyTheme(target);
       try { localStorage.setItem('dust_theme', next); } catch (e) {}
       playTactileAudio('pop');
@@ -211,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const wasActive = toastNotification.classList.contains('active');
     toastNotification.classList.add('active');
-    if (wasActive && !prefersReduced()) {
+    if (wasActive) {
       toastNotification.classList.remove('is-refresh');
       void toastNotification.offsetWidth;
       toastNotification.classList.add('is-refresh');
@@ -347,7 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cx = blob.cx;
     /* deformation reads the smoothed speed, never raw velocity, so
        stretch/tilt/lift breathe instead of jittering frame to frame */
-    const flow = Math.tanh(blob.speedSm / 700);
+    const flow = Math.tanh(blob.speedSm / 700) * (liquidReduced() ? .22 : 1);
     const sx = 1 + flow * .095 + blob.press * .06;
     const sy = 1 - flow * .052 - blob.press * .1;
     const rot = Math.tanh(blob.vx / 900) * 3.5;
@@ -436,10 +434,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     blob.effCx = tCx; blob.effW = tW;
     /* the one spring: stiffer only while a finger carries it */
+    const calmNav = liquidReduced();
     [blob.cx, blob.vx] = blob.dragging
       ? springExact(blob.cx, blob.vx, tCx, 17, 1, dt)
-      : springExact(blob.cx, blob.vx, tCx, 12, .94, dt);
-    [blob.w, blob.vw] = springExact(blob.w, blob.vw, tW, 10.5, .95, dt);
+      : springExact(blob.cx, blob.vx, tCx, calmNav ? 17 : 12, calmNav ? 1 : .94, dt);
+    [blob.w, blob.vw] = springExact(blob.w, blob.vw, tW,
+      calmNav ? 15 : 10.5, calmNav ? 1 : .95, dt);
     blob.L = blob.cx - blob.w / 2; blob.R = blob.cx + blob.w / 2;
     blob.speedSm += (Math.abs(blob.vx) - blob.speedSm) * ease(11);
     if (!blob.dragging && Math.abs(tCx - blob.cx) > 6) {
@@ -454,8 +454,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     /* drawer indicator: same spring language, vertical */
     const tCy = (drawerBlob.tT + drawerBlob.tB) / 2, tH = drawerBlob.tB - drawerBlob.tT;
-    [drawerBlob.cy, drawerBlob.vy] = springExact(drawerBlob.cy, drawerBlob.vy, tCy, 12, .94, dt);
-    [drawerBlob.h, drawerBlob.vh] = springExact(drawerBlob.h, drawerBlob.vh, tH, 10.5, .95, dt);
+    [drawerBlob.cy, drawerBlob.vy] = springExact(drawerBlob.cy, drawerBlob.vy, tCy,
+      calmNav ? 17 : 12, calmNav ? 1 : .94, dt);
+    [drawerBlob.h, drawerBlob.vh] = springExact(drawerBlob.h, drawerBlob.vh, tH,
+      calmNav ? 15 : 10.5, calmNav ? 1 : .95, dt);
     drawerBlob.T = drawerBlob.cy - drawerBlob.h / 2;
     drawerBlob.B = drawerBlob.cy + drawerBlob.h / 2;
     drawerBlob.speedSm += (Math.abs(drawerBlob.vy) - drawerBlob.speedSm) * ease(11);
@@ -544,7 +546,7 @@ document.addEventListener('DOMContentLoaded', () => {
     blob.tR = blob.tL + active.offsetWidth;
     blob.baseW = active.offsetWidth;
     blob.hoverTarget = 0; blob.hoverLink = null; /* glide owns the motion */
-    if (!blob.init || liquidReduced()) {
+    if (!blob.init) {
       blob.init = true;
       blob.cx = (blob.tL + blob.tR) / 2; blob.w = blob.tR - blob.tL;
       blob.vx = blob.vw = 0; blob.speedSm = 0; blob.travelling = false; blob.peak = 0;
@@ -575,7 +577,7 @@ document.addEventListener('DOMContentLoaded', () => {
     drawerBlob.tT = active.offsetTop;
     drawerBlob.tB = active.offsetTop + active.offsetHeight;
     drawerBlob.baseH = active.offsetHeight;
-    if (!drawerBlob.init || liquidReduced()) {
+    if (!drawerBlob.init) {
       drawerBlob.init = true;
       drawerBlob.cy = (drawerBlob.tT + drawerBlob.tB) / 2;
       drawerBlob.h = drawerBlob.tB - drawerBlob.tT;
@@ -591,7 +593,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let suppressClickUntil = 0;
     deckLinks.forEach(link => {
       const pull = () => {
-        if (liquidReduced() || link.classList.contains('active') || blob.dragging || blob.travelling) return;
+        if (link.classList.contains('active') || blob.dragging || blob.travelling) return;
         const c = navLinkLeft(link) + link.offsetWidth / 2;
         blob.hoverDir = c >= (blob.tL + blob.tR) / 2 ? 1 : -1;
         blob.hoverLink = link;
@@ -606,14 +608,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     /* hover scoops the whole droplet up; gloss follows the pointer */
     navBox.addEventListener('pointerenter', e => {
-      if (liquidReduced() || e.pointerType === 'touch') return;
-      navBody.liftTarget = 1; liquidWake();
+      if (e.pointerType === 'touch') return;
+      navBody.liftTarget = liquidReduced() ? .35 : 1; liquidWake();
     });
     navBox.addEventListener('pointerleave', () => {
       navBody.liftTarget = 0; navBody.glossTarget = 30; liquidWake();
     });
     navBox.addEventListener('focusin', () => {
-      if (!liquidReduced()) { navBody.liftTarget = 1; liquidWake(); }
+      navBody.liftTarget = liquidReduced() ? .35 : 1; liquidWake();
     });
     navBox.addEventListener('focusout', () => {
       if (!navBox.contains(document.activeElement)) {
@@ -631,7 +633,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try { navBox.setPointerCapture(e.pointerId); } catch (err) {}
     };
     navBox.addEventListener('pointerdown', e => {
-      if (liquidReduced() || e.button > 0) return;
+      if (e.button > 0) return;
       const onLink = !!e.target.closest('.nav-link');
       const onControl = !!e.target.closest('.nav-controls');
       navBody.pressTarget = 1;
@@ -643,7 +645,6 @@ document.addEventListener('DOMContentLoaded', () => {
       liquidWake();
     });
     navBox.addEventListener('pointermove', e => {
-      if (liquidReduced()) return;
       if (!dragStart) { /* gloss drift only */
         const r = navBox.getBoundingClientRect();
         if (r.width) {
@@ -718,8 +719,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const dy = y - lastScrollY;
       lastScrollY = y;
       const condensed = y > 48 ? 1 : 0;
-      if (condensed !== navBody.condensedTarget) navBody.condensedTarget = condensed;
-      if (liquidReduced()) return;
+      if (condensed !== navBody.condensedTarget) {
+        navBody.condensedTarget = condensed; liquidWake();
+      }
+      if (liquidReduced()) return; /* no scroll-inertia stretch in calm */
       navBody.scrollVel = clampN(navBody.scrollVel * .55 + dy * .9, -90, 90);
       if (Math.abs(dy) > .5) liquidWake();
     }, { passive: true });
@@ -813,22 +816,25 @@ document.addEventListener('DOMContentLoaded', () => {
       const swap = () => {
         navFabIco.className = 'fa-solid ' + navMeta[id][1];
       };
-      if (navFirstSet || reducedMotion.matches || !navFabIco.animate) swap();
+      if (navFirstSet || !navFabIco.animate) swap();
       else {
         /* icon crossfades mid-glide instead of popping at rest */
         const token = ++fabSwapToken;
         const dir = Math.sign(nextIdx - prevIdx) || 1;
+        const calmFab = reducedMotion.matches;
         navFabIco.animate([
           { opacity: 1, transform: 'translate(0,0) scale(1)' },
-          { opacity: 0, transform: 'translate(' + (-dir * 5) + 'px,3px) scale(.78)' }
-        ], { duration: 100, easing: 'ease-in', fill: 'forwards' });
+          { opacity: 0, transform: calmFab ? 'translate(0,1px) scale(.92)'
+            : 'translate(' + (-dir * 5) + 'px,3px) scale(.78)' }
+        ], { duration: calmFab ? 80 : 100, easing: 'ease-in', fill: 'forwards' });
         setTimeout(() => {
           if (token !== fabSwapToken) return;
           swap();
           navFabIco.animate([
-            { opacity: 0, transform: 'translate(' + (dir * 5) + 'px,-3px) scale(.78)' },
+            { opacity: 0, transform: calmFab ? 'translate(0,-1px) scale(.92)'
+              : 'translate(' + (dir * 5) + 'px,-3px) scale(.78)' },
             { opacity: 1, transform: 'translate(0,0) scale(1)' }
-          ], { duration: 190, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+          ], { duration: calmFab ? 150 : 190, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
         }, 100);
       }
     }
@@ -928,7 +934,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* 6. Semi-3D card tilt lives in the shared pointer-FX loop (section 10)
         so every pointer effect runs on one rAF. */
-  const motionOK = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const amp = calmMotion ? 0.35 : 1; /* calm-alive amplitude scale */
+  const motionOK = true;
   const fineHover = window.matchMedia('(hover: hover) and (pointer: fine)');
 
   /* --------------------------------------------------------------------------
@@ -967,9 +975,7 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (r.top < window.innerHeight) animateReveal(el);
     });
   }
-  if (!motionOK) {
-    revealEls.forEach(finishReveal);
-  } else {
+  { /* reveal runs in every mode; CSS makes it a gentle fade in calm */
     sweepReveal();
     if ('IntersectionObserver' in window) {
       const io = new IntersectionObserver((entries) => {
@@ -990,7 +996,26 @@ document.addEventListener('DOMContentLoaded', () => {
         the hero is offscreen or the tab is hidden.
      -------------------------------------------------------------------------- */
   const typingText = document.getElementById('typingText');
-  if (motionOK && typingText) {
+  if (calmMotion && typingText) {
+    const calmPhrases = ['Computer Science Student', 'App Developer',
+      'Tactile UI/UX', 'Tech Enthusiast'];
+    let calmIdx = 0, calmHeroVisible = true;
+    typingText.textContent = calmPhrases[0];
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => {
+        calmHeroVisible = entries[0].isIntersecting;
+      }, { threshold: 0.05 }).observe(document.getElementById('hero'));
+    }
+    setInterval(() => {
+      if (document.hidden || !calmHeroVisible) return;
+      typingText.classList.add('is-fading');
+      setTimeout(() => {
+        calmIdx = (calmIdx + 1) % calmPhrases.length;
+        typingText.textContent = calmPhrases[calmIdx];
+        typingText.classList.remove('is-fading');
+      }, 300);
+    }, 3600);
+  } else if (typingText) {
     const phrases = ['Computer Science Student', 'App Developer', 'Tactile UI/UX', 'Tech Enthusiast'];
     const roleEl = typingText.parentElement;
     roleEl.classList.add('is-typing');
@@ -1041,10 +1066,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const target = parseInt(el.getAttribute('data-count'), 10) || 0;
       const suffix = el.getAttribute('data-suffix') || '';
       const run = () => {
-        el.classList.add('is-counting');
-        setTimeout(() => el.classList.remove('is-counting'), 1400);
-        const start = performance.now() + 220;
-        const duration = 1250;
+        if (!calmMotion) {
+          el.classList.add('is-counting');
+          setTimeout(() => el.classList.remove('is-counting'), 1400);
+        }
+        const start = performance.now() + (calmMotion ? 80 : 220);
+        const duration = calmMotion ? 650 : 1250;
         const frame = (now) => {
           const t = Math.min(1, Math.max(0, (now - start) / duration));
           const eased = 1 - Math.pow(1 - t, 3);
@@ -1083,12 +1110,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const scenes = Array.from(document.querySelectorAll('.stage-scene'));
     const headings = Array.from(document.querySelectorAll('.section-heading-centered'));
     const magnets = Array.from(document.querySelectorAll('[data-magnetic]')).map(el => ({
-      el, max: (parseFloat(el.getAttribute('data-magnetic')) || 4) * 1.5,
+      el, max: (parseFloat(el.getAttribute('data-magnetic')) || 4) * 1.5 * amp,
       tx: 0, ty: 0, cx: 0, cy: 0, vx: 0, vy: 0, s: 1, vs: 0, active: false
     }));
     magnets.forEach(m => m.el.classList.add('is-magnetic'));
     const tilts = Array.from(document.querySelectorAll('.project-card')).map(card => ({
-      card, max: (parseFloat(card.getAttribute('data-tilt-max')) || 7) * 1.3,
+      card, max: (parseFloat(card.getAttribute('data-tilt-max')) || 7) * 1.3 * amp,
       tx: 0, ty: 0, cx: 0, cy: 0, vx: 0, vy: 0
     }));
     const spots = Array.from(document.querySelectorAll('[data-spot]'));
@@ -1186,7 +1213,7 @@ document.addEventListener('DOMContentLoaded', () => {
         m.vx = (m.vx + (m.tx - m.cx) * 0.14) * 0.76;
         m.vy = (m.vy + (m.ty - m.cy) * 0.14) * 0.76;
         m.cx += m.vx; m.cy += m.vy;
-        const sTarget = m.active ? 1.045 : 1;
+        const sTarget = m.active ? 1 + 0.045 * amp : 1;
         m.vs = (m.vs + (sTarget - m.s) * 0.16) * 0.72;
         m.s += m.vs;
         if (Math.abs(m.tx - m.cx) < 0.05 && Math.abs(m.vx) < 0.05) { m.cx = m.tx; m.vx = 0; }
@@ -1218,21 +1245,21 @@ document.addEventListener('DOMContentLoaded', () => {
         scrollDirty = false;
         const vh = window.innerHeight;
         const p = Math.max(0, Math.min(1, sy / Math.max(1, vh * 0.9)));
-        parAvatar = p * 20; parText = p * -11; parStats = p * -15;
+        parAvatar = p * 20 * amp; parText = p * -11 * amp; parStats = p * -15 * amp;
         const sceneScale = window.innerWidth <= 380 ? 0.76 : window.innerWidth <= 480 ? 0.86 : 1;
         scenes.forEach(sc => {
           const r = sc._rect;
           if (!r) return;
           const top = r.y - sy;
           if (top + r.h < -90 || top > vh + 90) return;
-          sc._off = clamp1((top + r.h / 2 - vh / 2) / vh) * -17;
+          sc._off = clamp1((top + r.h / 2 - vh / 2) / vh) * -17 * (calmMotion ? .45 : 1);
           setT(sc, 'translate3d(0,' + (Math.round(sc._off * 2) / 2).toFixed(1) +
             'px,0) scale(' + sceneScale + ')');
         });
         headings.forEach(h => {
           const r = h._rect;
           if (r) {
-            const par = clamp1(((r.y - sy) + r.h / 2 - vh / 2) / vh) * -10;
+            const par = clamp1(((r.y - sy) + r.h / 2 - vh / 2) / vh) * -10 * (calmMotion ? .45 : 1);
             if (Math.abs(par - (h._par || 0)) > 0.4) h._parDirty = true;
             h._par = par;
           }
@@ -1265,8 +1292,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (Math.abs(heroTX - heroCX) < 0.004 && Math.abs(heroVX) < 0.004) { heroCX = heroTX; heroVX = 0; }
       if (Math.abs(heroTY - heroCY) < 0.004 && Math.abs(heroVY) < 0.004) { heroCY = heroTY; heroVY = 0; }
       if (heroCX !== heroTX || heroCY !== heroTY) busy = true;
-      setVar(heroCard, '--hx', q2(heroCX));
-      setVar(heroCard, '--hy', q2(heroCY));
+      setVar(heroCard, '--hx', q2(heroCX * amp));
+      setVar(heroCard, '--hy', q2(heroCY * amp));
       setT(avatarBox, 'translate3d(' + q1(heroCX * 6) + 'px,' + q1(parAvatar + heroCY * 4) + 'px,0)');
       setT(heroText, 'translate3d(' + q1(heroCX * -5) + 'px,' + q1(parText + heroCY * -3) + 'px,0)');
       setT(heroStats, 'translate3d(' + q1(heroCX * 3) + 'px,' + q1(parStats) + 'px,0)');
@@ -1320,12 +1347,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.addEventListener('pointerleave', fxOff);
     window.addEventListener('blur', fxOff);
 
-    if (fineHover.matches) spots.forEach(el => {
+    spots.forEach(el => {
       el.addEventListener('pointerenter', () => {
         el._spotRect = el.getBoundingClientRect();
       }, { passive: true });
       el.addEventListener('pointermove', (e) => {
-        if (e.pointerType === 'touch') return;
         const r = el._spotRect || (el._spotRect = el.getBoundingClientRect());
         pendingSpot = {
           el,
@@ -1335,10 +1361,22 @@ document.addEventListener('DOMContentLoaded', () => {
         el.classList.add('is-lit');
         fxWake();
       }, { passive: true });
-      el.addEventListener('pointerleave', () => {
+      el.addEventListener('pointerdown', (e) => {
+        el._spotRect = el.getBoundingClientRect();
+        const r = el._spotRect;
+        pendingSpot = { el,
+          x: ((e.clientX - r.left) / r.width) * 100,
+          y: ((e.clientY - r.top) / r.height) * 100 };
+        el.classList.add('is-lit');
+        fxWake();
+      }, { passive: true });
+      const spotOff = () => {
         el.classList.remove('is-lit');
         if (pendingSpot && pendingSpot.el === el) pendingSpot = null;
-      });
+      };
+      el.addEventListener('pointerleave', spotOff);
+      el.addEventListener('pointerup', () => setTimeout(spotOff, 160));
+      el.addEventListener('pointercancel', spotOff);
     });
 
     /* MORE WORK: archive number scrambles briefly on hover, then settles */
@@ -1362,21 +1400,25 @@ document.addEventListener('DOMContentLoaded', () => {
       row.addEventListener('pointerleave', settle);
     });
 
-    if (fineHover.matches) tilts.forEach(t => {
+    tilts.forEach(t => {
       t.card.addEventListener('pointerenter', () => {
         t.rect = t.card.getBoundingClientRect();
       }, { passive: true });
-      t.card.addEventListener('pointermove', (e) => {
-        if (e.pointerType === 'touch') return;
+      const tiltTo = (e) => {
         const r = t.rect || (t.rect = t.card.getBoundingClientRect());
-        t.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
-        t.ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+        const k = e.pointerType === 'touch' ? 0.55 : 1;
+        t.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1)) * k;
+        t.ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1)) * k;
         fxWake();
+      };
+      t.card.addEventListener('pointerdown', (e) => {
+        t.rect = t.card.getBoundingClientRect(); tiltTo(e);
       }, { passive: true });
-      t.card.addEventListener('pointerleave', () => {
-        t.tx = 0; t.ty = 0;
-        fxWake();
-      });
+      t.card.addEventListener('pointermove', tiltTo, { passive: true });
+      const tiltOff = () => { t.tx = 0; t.ty = 0; fxWake(); };
+      t.card.addEventListener('pointerleave', tiltOff);
+      t.card.addEventListener('pointerup', tiltOff);
+      t.card.addEventListener('pointercancel', tiltOff);
     });
 
     /* magnetic targets are driven from the tick (nearest-wins), so no
@@ -1384,7 +1426,7 @@ document.addEventListener('DOMContentLoaded', () => {
        same loop, on touch devices too */
     window.addEventListener('scroll', () => {
       const y = window.scrollY || 0;
-      skewTarget = Math.max(-0.6, Math.min(0.6, (y - lastScrollY) * 0.02));
+      skewTarget = calmMotion ? 0 : Math.max(-0.6, Math.min(0.6, (y - lastScrollY) * 0.02));
       lastScrollY = y;
       lastScrollAt = performance.now();
       scrollDirty = true;
@@ -1393,28 +1435,28 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('resize', () => { scrollDirty = true; fxWake(); });
 
     /* the whole hero section steers the avatar, not just the card */
-    if (heroCard && heroSection && fineHover.matches) {
-      heroSection.addEventListener('pointermove', (e) => {
-        if (e.pointerType === 'touch') return;
+    if (heroCard && heroSection) {
+      const heroTo = (e) => {
         if (!heroRectDoc) fxMeasure();
         const r = heroRectDoc;
         if (!r) return;
         const top = r.y - (window.scrollY || 0);
-        heroTX = clamp1(((e.clientX - r.x) / r.w) * 2 - 1);
-        heroTY = clamp1(((e.clientY - top) / r.h) * 2 - 1);
+        const k = e.pointerType === 'touch' ? 0.55 : 1;
+        heroTX = clamp1(((e.clientX - r.x) / r.w) * 2 - 1) * k;
+        heroTY = clamp1(((e.clientY - top) / r.h) * 2 - 1) * k;
         fxWake();
-      }, { passive: true });
-      heroSection.addEventListener('pointerleave', () => {
-        heroTX = 0; heroTY = 0;
-        fxWake();
-      });
+      };
+      heroSection.addEventListener('pointerdown', heroTo, { passive: true });
+      heroSection.addEventListener('pointermove', heroTo, { passive: true });
+      const heroOff = () => { heroTX = 0; heroTY = 0; fxWake(); };
+      heroSection.addEventListener('pointerleave', heroOff);
+      heroSection.addEventListener('pointerup', heroOff);
+      heroSection.addEventListener('pointercancel', heroOff);
     }
     fxWake();
   }
 
 });
-
-
 /* Mobile top bar + sidebar drawer (<=768px; inert on desktop).
    Theme/sound controls proxy the existing navbar toggles so state,
    persistence, toasts, and tactile audio stay single-sourced. */
@@ -1537,7 +1579,6 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (desktopMq.addListener) desktopMq.addListener(onMq);
   }
 })();
-
 /* Alive layer v2 — ambient dust, weight-wave name, physics chips,
    cursor preview, word-fill, velocity marquee. Scroll stays native.
    One rAF drives everything here; it idles down when nothing is
@@ -1623,9 +1664,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (var i = Math.max(0, lo); i < hi; i++) words[i].classList.toggle('on', i < on);
     wordsOn = on;
   }
-  if (reduced.matches) words.forEach(function (w) { w.classList.add('on'); });
-
-  if (reduced.matches) return; /* everything below is motion */
+  var calm = reduced.matches; /* calm-alive: scale down, never freeze */
 
   /* ---------- shared state ---------- */
   var mouseX = -9999, mouseY = -9999, lastPointerAt = 0;
@@ -1687,7 +1726,7 @@ document.addEventListener('DOMContentLoaded', () => {
     heroVisible = v;
     document.body.classList.toggle('hero-off', !v);
   });
-  observe(document.getElementById('stack'), function (v) { stackVisible = v; maybeDropChips(); });
+  observe(document.getElementById('stack'), function (v) { stackVisible = v; if (!calm) maybeDropChips(); });
   observe(document.querySelector('.marquee'), function (v) {
     marqueeVisible = v;
     if (typeof marqueeAnim !== 'undefined' && marqueeAnim) {
@@ -1844,6 +1883,7 @@ document.addEventListener('DOMContentLoaded', () => {
   var popping = false;
   function avatarBurst() {
     if (window.__dustPlay) window.__dustPlay('pop');
+    if (calm) { wake(); return; } /* sound only, no burst/pop flight */
     if (avatar && !popping) {
       popping = true;
       avatar.classList.remove('avatar-pop');
@@ -1881,7 +1921,7 @@ document.addEventListener('DOMContentLoaded', () => {
   var track = document.getElementById('marqueeTrack');
   var marqueeHalf = 0, marqueeAnim = null, marqueeRate = 1;
   function measureMarquee() {
-    if (!track || !track.animate) return;
+    if (calm || !track || !track.animate) return;
     var half = track.scrollWidth / 2;
     if (!half || Math.abs(half - marqueeHalf) < 2) return;
     marqueeHalf = half;
@@ -1897,7 +1937,7 @@ document.addEventListener('DOMContentLoaded', () => {
   var preview = document.getElementById('rowPreview');
   var archive = document.querySelector('.project-archive');
   var pv = { x: 0, y: 0, vx: 0, vy: 0, s: 0.92, o: 0, on: false, seeded: false };
-  if (preview && archive && fine.matches) {
+  if (preview && archive && fine.matches && !calm) {
     archive.querySelectorAll('.project-row').forEach(function (row) {
       row.addEventListener('pointerenter', function (e) {
         if (e.pointerType === 'touch') return;
@@ -2328,7 +2368,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* headings/marquee lean with smoothed scroll velocity */
     if (Math.abs(scrollVel) < 0.05) scrollVel = 0;
-    var leanTarget = clamp(scrollVel * 0.04, -1.3, 1.3);
+    var leanTarget = calm ? 0 : clamp(scrollVel * 0.04, -1.3, 1.3);
     lean = lerp(lean, leanTarget, 1 - Math.pow(0.001, dt));
     if (Math.abs(lean) > 0.008 || Math.abs(leanTarget) > 0.02) {
       document.body.style.setProperty('--lean', lean.toFixed(3) + 'deg');
@@ -2343,11 +2383,12 @@ document.addEventListener('DOMContentLoaded', () => {
       var hp = clamp((window.scrollY || 0) / 540, 0, 1);
       if (Math.abs(hp - heroP) > 0.002) {
         heroP = hp;
+        var hpK = calm ? 0.35 : 1;
         heroCardEl.style.transform = hp > 0.001
-          ? 'translateY(' + (-26 * hp).toFixed(1) + 'px) scale(' + (1 - 0.02 * hp).toFixed(4) + ')' : '';
-        heroCardEl.style.opacity = hp > 0.001 ? (1 - 0.28 * hp).toFixed(3) : '';
+          ? 'translateY(' + (-26 * hpK * hp).toFixed(1) + 'px) scale(' + (1 - 0.02 * hpK * hp).toFixed(4) + ')' : '';
+        heroCardEl.style.opacity = hp > 0.001 ? (1 - 0.28 * hpK * hp).toFixed(3) : '';
         if (heroAmbientEl) heroAmbientEl.style.transform =
-          hp > 0.001 ? 'translateY(' + (64 * hp).toFixed(1) + 'px)' : '';
+          hp > 0.001 ? 'translateY(' + (64 * hpK * hp).toFixed(1) + 'px)' : '';
       }
     }
     /* lead-card scenes parallax inside their stage while scrolling
@@ -2357,7 +2398,7 @@ document.addEventListener('DOMContentLoaded', () => {
       leadCards.forEach(function (card) {
         var r = card.getBoundingClientRect();
         var off = clamp((r.top + r.height / 2 - vh2 / 2) / vh2, -1, 1);
-        card.style.setProperty('--sy', (off * -15).toFixed(1) + 'px');
+        card.style.setProperty('--sy', (off * -15 * (calm ? 0.45 : 1)).toFixed(1) + 'px');
       });
       busy = true;
     }
@@ -2365,7 +2406,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (heroVisible) {
       /* dust + weight-wave pause while the page flies past; they
          resume on their own as velocity decays */
-      if (!fastScroll) {
+      if (!calm && !fastScroll) {
         dustAcc += dt;
         if (dustAcc >= 1 / 30) {
           drawDust(Math.min(dustAcc, 0.05), now);
@@ -2373,7 +2414,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (Math.abs(scrollVel) < 3) stepName(now, dt);
       }
-      busy = true; /* ambient dust is the idle heartbeat */
+      if (!calm) busy = true; /* ambient dust is the idle heartbeat */
     }
     if (aboutVisible) updateWords();
 
@@ -2386,7 +2427,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (Math.abs(rate - 1) > 0.06) busy = true; /* keep easing the rate back */
     }
     if (stepPreview(dt)) busy = true;
-    if (chipsMode === 'physics' && !chipsAsleep && (stackVisible || dragBody)) {
+    if (chipsMode === 'physics' && !chipsAsleep && (stackVisible || dragBody)) { /* user-dropped chips run in calm too */
       chipAcc += dt;
       if (chipAcc >= 1 / 30) {
         var chipDt = Math.min(chipAcc, 0.05);

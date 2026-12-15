@@ -2037,3 +2037,179 @@ body::before,.bottom-nav::before,.mobile-topbar::before,
     overscroll-behavior-y:contain}
 }
 
+/* ---- interaction parity (Windows / Samsung report: stiff, no
+   transitions). Diagnosis: Windows "Animation effects" off and
+   Samsung "Remove animations" both raise prefers-reduced-motion,
+   which used to kill every transition/animation outright, and touch
+   has no hover to lean on. Reduced-motion is now calm-alive — short
+   opacity/small-transform answers, no loops, no big travel, no
+   spin/blink — and touch gets its own press language. Scroll stays
+   native; no progress bar, checkmark, number, LED, or stroke returns. ---- */
+
+/* feature fallbacks for older Samsung Internet: JS feature-detects in
+   <head> and tags <html>; surfaces stay opaque/readable and spread
+   animates on transform directly when @property is missing */
+html.no-backdrop .mobile-topbar,html.no-backdrop .mobile-drawer,
+html.no-backdrop .row-preview{background:var(--surface)}
+html.no-backdrop .nav-shape path{fill:var(--surface)}
+html.no-backdrop .project-panel{background:var(--panel-bg-solid)}
+html.no-colormix{--toggle-on:rgba(217,87,104,.18);--toggle-hover:rgba(217,87,104,.12);
+  --nav-pill:rgba(217,87,104,.28);--nav-pill-soft:rgba(217,87,104,.14);
+  --nav-visited-well:rgba(217,87,104,.18);--nav-hover-well:rgba(217,87,104,.3)}
+html.no-colormix body[data-theme="braun"]{--toggle-on:rgba(166,43,58,.16);
+  --toggle-hover:rgba(166,43,58,.1);--nav-pill:rgba(166,43,58,.22);
+  --nav-visited-well:rgba(166,43,58,.15);--nav-hover-well:rgba(166,43,58,.24)}
+html.no-colormix .nav-fab-core{background:var(--accent-strong)}
+html.no-colormix .bottom-nav .nav-ico,html.no-colormix .mobile-drawer .nav-ico{color:var(--muted)}
+html.no-colormix .discord-box,html.no-colormix .insta-box,
+html.no-colormix .steam-box{background:var(--well)}
+html.no-colormix .hero-mesh{background:radial-gradient(52% 58% at 62% 82%,rgba(217,87,104,.12),transparent 74%)}
+html.no-property .scene-unidemic .sheet,html.no-property .scene-jobshield .post-panel,
+html.no-property .scene-jobshield .shield-wrap,html.no-property .scene-jobshield .score-badge{
+  transition:transform .5s cubic-bezier(.22,1,.36,1)}
+html.no-property .project-tilt{transition:background-color .3s ease,transform .18s ease-out}
+html.no-property .avatar-well{transition:scale .35s cubic-bezier(.22,1,.36,1),transform .18s ease-out}
+.typing-text{transition:opacity .28s ease}
+.typing-text.is-fading{opacity:0}
+
+/* touch: press is the hover. Every surface answers the finger at once
+   and settles back; nothing sticks in a hover pose after the tap. */
+@media (hover:none),(pointer:coarse){
+  .skeuo-card,.channel-row,.project-row,.project-card,.nav-link,
+  .toggle-btn,.drawer-control,.tech-tag,.collab-pill,.skeuo-btn,
+  .row-icon-box i,.stack-icon-box i,.tech-tag i,.collab-pill i,
+  .bottom-nav .nav-inner,.bottom-nav .nav-ico,.bottom-nav .nav-label,
+  .mobile-drawer .nav-inner,.row-title,.row-main,.project-row .project-title{
+    transition:opacity .2s ease,transform .22s cubic-bezier(.22,1,.36,1),
+      background-color .22s ease,color .2s ease,box-shadow .25s ease}
+  .project-card{transition:--spread .55s cubic-bezier(.22,1,.36,1)}
+  .skeuo-card:hover,.channel-row:hover{transform:none}
+  .skeuo-card:active{transform:translateY(1px) scale(.992);background:var(--surface-hover)}
+  .hero-card:active{transform:scale(.995)}
+  .channel-row:active{transform:scale(.982);background:var(--surface-hover)}
+  .channel-row:active .row-title{transform:translateX(3px)}
+  .channel-row:active .row-icon-box i{transform:translateY(-3px) scale(1.09)}
+  .channel-row:active .row-arrow i{transform:translateX(3px);color:var(--accent)}
+  .project-card:hover{--spread:.55}
+  .project-card:active,.project-card.is-lit{--spread:1}
+  .project-card:active .project-panel,.project-card.is-lit .project-panel{
+    transform:translateY(-3px) translateZ(48px)}
+  .project-row:hover{background:transparent}
+  .project-row:hover .project-title{transform:none}
+  .project-row:active,.project-row.is-lit{background:var(--surface)}
+  .project-row:active .row-main,.project-row.is-lit .row-main{transform:translateX(3px)}
+  .project-row:active .project-title,.project-row.is-lit .project-title{
+    transform:translateX(6px);color:var(--accent)}
+  .tech-tag:active,.collab-pill:active{transform:translateY(1px) scale(.96);color:var(--accent)}
+  .tech-tag:active i,.collab-pill:active i{transform:translateY(-2px) scale(1.1);color:var(--accent)}
+  .stack-card:active .stack-icon-box{transform:translateY(-2px) rotate(-3deg)}
+  .experience-item:active{transform:translateX(3px)}
+  .bottom-nav .nav-link:active .nav-inner{transform:scale(.94)}
+  .bottom-nav .nav-link:active .nav-label{color:var(--accent)}
+  .bottom-nav .nav-link:active .nav-ico{transform:scale(1.12)}
+  .mobile-drawer .nav-link:active .nav-inner{transform:translateX(6px) scale(.99)}
+  .drawer-control:active{transform:scale(.955)}
+  .topbar-burger:active{transform:scale(.92)}
+  .avatar-stage:active .avatar-well{scale:1.04}
+}
+
+/* reduced-motion, calm-alive: the universal kill-switch above is
+   replaced for interactive surfaces by short, small answers. Ambient
+   loops (mesh breathe, dust, marquee, name wave, avatar float,
+   caret blink, bursts) stay off; travel/rotation stays tiny. */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  body,body::before,.skeuo-card,.channel-row,.project-row,.project-tilt,
+  .project-panel,.nav-link,.bottom-nav .nav-inner,.bottom-nav .nav-ico,
+  .bottom-nav .nav-label,.mobile-drawer .nav-inner,.mobile-drawer .nav-ico,
+  .toggle-btn,.drawer-control,.skeuo-btn,.tech-tag,.collab-pill,
+  .row-icon-box i,.stack-icon-box i,.tech-tag i,.collab-pill i,
+  .experience-item,.exp-badge,.exp-bullet,.mobile-drawer,
+  .mobile-drawer .nav-link,.drawer-controls,.skeuo-toast,.topbar-burger,
+  .topbar-burger i,.avatar-well,.meta-pill,.row-title,.row-main,
+  .project-row .project-title,.row-arrow i,.row-repo i,.footer-top,
+  .footer-top i,.chip-control-btn,.scroll-down-hint,.about-text .w,
+  .typing-text,.nav-fab-ico,.drawer-control .dc-value{
+    transition:opacity .22s ease,transform .22s ease,scale .22s ease,
+      background-color .25s ease,color .22s ease,box-shadow .25s ease!important;
+    transition-delay:0s!important}
+  .project-card{transition:--spread .35s ease!important;transition-delay:0s!important}
+  html.toggles-ready .toggle-icons i{
+    transition:opacity .2s ease,transform .28s ease!important;transition-delay:0s!important}
+  html.theme-anim,html.theme-anim body,html.theme-anim *,
+  html.theme-anim *::before,html.theme-anim *::after{
+    transition:background-color .28s ease,color .28s ease,fill .28s ease,
+      stop-color .28s ease,border-color .28s ease!important}
+  html.theme-anim .toggle-icons i{transition:opacity .2s ease,transform .28s ease!important}
+  html.theme-anim .bottom-nav .skeuo-icon-btn,html.theme-anim .drawer-control{
+    transition:transform .22s ease,background-color .28s ease,color .28s ease,
+      box-shadow .25s ease!important}
+  /* gentle reveal + entrance: fade with a few px, never a flight */
+  [data-reveal]{--rv-x:0px;--rv-y:6px;--rv-rx:0deg}
+  [data-reveal].is-in{animation:reveal-calm .4s ease both!important;
+    animation-delay:0s!important}
+  @keyframes reveal-calm{from{opacity:.55;transform:translateY(6px)}
+    to{opacity:1;transform:translateY(0)}}
+  .hero-card,.scroll-down-hint{animation:reveal-calm .45s ease both!important}
+  .skeuo-toast.is-refresh{animation:toast-calm .26s ease!important}
+  @keyframes toast-calm{0%{transform:translateX(-50%) scale(1)}
+    50%{transform:translateX(-50%) scale(1.03)}100%{transform:translateX(-50%) scale(1)}}
+  .toggle-btn.is-popping .toggle-icons,.drawer-control.is-popping .dc-value{
+    animation:toggle-calm .3s ease!important}
+  @keyframes toggle-calm{0%{transform:scale(.94)}55%{transform:scale(1.06)}
+    100%{transform:scale(1)}}
+  .toggle-btn.is-popping::before,.drawer-control.is-popping::before{animation:none!important}
+  /* small physical answers instead of frozen surfaces */
+  .skeuo-card:hover,.channel-row:hover{transform:translateY(-1px)}
+  .skeuo-card:active,.channel-row:active{transform:translateY(0) scale(.99)}
+  .project-tilt{transform:rotateX(var(--rx)) rotateY(var(--ry))}
+  .project-card:hover .project-panel,.project-card:focus-within .project-panel,
+  .project-card:active .project-panel,.project-card.is-lit .project-panel{
+    transform:translateY(-2px) translateZ(44px)}
+  .avatar-well{transform:rotateX(calc(var(--hy,0)*-4deg)) rotateY(calc(var(--hx,0)*4deg))}
+  .hero-card:hover .meta-pill{transform:translateY(-1px)}
+  .project-row:hover .row-main,.project-row:active .row-main{transform:translateX(2px)}
+  .project-row:hover .project-title,.project-row:active .project-title{transform:translateX(3px)}
+  .channel-row:hover .row-title,.channel-row:active .row-title{transform:translateX(2px)}
+  .row-icon-box i,.stack-icon-box i{transform:translateY(1px) scale(.97)}
+  .channel-row:hover .row-icon-box i,.channel-row:active .row-icon-box i,
+  .stack-card:hover .stack-icon-box{transform:translateY(-2px) scale(1.04)}
+  .tech-tag:hover,.collab-pill:hover{transform:translateY(-1px)}
+  .tech-tag:hover i,.collab-pill:hover i{transform:translateY(-1.5px) scale(1.05)}
+  .experience-item:hover,.experience-item:active{transform:translateX(2px)}
+  .experience-item:hover .exp-badge{transform:scale(1.03)}
+  .experience-item:hover .exp-bullet{transform:scale(1.08)}
+  .bottom-nav .nav-link:not(.active):hover .nav-inner,
+  .bottom-nav .nav-link:focus-visible .nav-inner{transform:translateY(-1px)}
+  .bottom-nav .nav-link:active .nav-inner{transform:scale(.96)}
+  .bottom-nav .nav-link.active .nav-label{transform:translateY(-1px) scale(1.03)}
+  .mobile-drawer .nav-link:not(.active):hover .nav-inner,
+  .mobile-drawer .nav-link:not(.active):active .nav-inner{transform:translateX(3px)}
+  .bottom-nav .skeuo-icon-btn:hover,.drawer-control:hover{transform:translateY(-1px)}
+  .bottom-nav .skeuo-icon-btn:active,.drawer-control:active{transform:scale(.94)}
+  /* toggle morph: crossfade with a whisper of rotation, not a spin */
+  .toggle-btn[aria-pressed="false"] .ico-b,.drawer-control[aria-pressed="false"] .ico-b{
+    transform:rotate(28deg) scale(.6)}
+  .toggle-btn[aria-pressed="true"] .ico-a,.drawer-control[aria-pressed="true"] .ico-a{
+    transform:rotate(-28deg) scale(.6)}
+  .nav-controls--right .toggle-btn[aria-pressed="false"] .ico-b,
+  .drawer-control:last-child[aria-pressed="false"] .ico-b{transform:rotate(-28deg) scale(.6)}
+  .nav-controls--right .toggle-btn[aria-pressed="true"] .ico-a,
+  .drawer-control:last-child[aria-pressed="true"] .ico-a{transform:rotate(28deg) scale(.6)}
+  /* drawer still arrives, just without the stagger flight */
+  .mobile-drawer{transform:translateY(-8px)}
+  .mobile-drawer.is-open{transform:none}
+  .mobile-drawer .nav-link,.drawer-controls{transform:translateY(4px)}
+  .mobile-drawer.is-open .nav-link,.mobile-drawer.is-open .drawer-controls{transform:none}
+  /* ambient stays still: static mesh tint, no loops, no blink */
+  .hero-ambient{display:block}
+  .hero-mesh{animation:none!important;opacity:.42}
+  #dustCanvas{display:none}
+  .hero-title .name-letter,.avatar-disc,.avatar-stage,.scroll-hint-icon,
+  .typing-caret,.marquee-track{animation:none!important}
+  .typing-caret{display:none!important}
+  .about-text .w{opacity:.68}
+  .about-text .w.on{opacity:1}
+  .section-title,.marquee,.stage-scene{transform:none!important}
+  body.scrolled .nav-container{transform:none}
+}
