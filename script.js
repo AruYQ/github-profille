@@ -1414,6 +1414,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 });
 
+
 /* Mobile top bar + sidebar drawer (<=768px; inert on desktop).
    Theme/sound controls proxy the existing navbar toggles so state,
    persistence, toasts, and tactile audio stay single-sourced. */
@@ -1451,8 +1452,29 @@ document.addEventListener('DOMContentLoaded', () => {
     return [brand, burger].concat(Array.prototype.slice.call(
       drawer.querySelectorAll('a[href], button:not([disabled])')));
   }
+  function clearLock() {
+    document.documentElement.classList.remove('drawer-lock');
+    document.body.classList.remove('drawer-lock');
+  }
+  /* the scroll lock may exist only while the drawer is truly open on a
+     mobile viewport; anything else (resize/rotate to desktop, bfcache
+     restore, a stranded class) clears it so the page always scrolls */
+  function syncLock() {
+    if (!open) {
+      if (drawer.classList.contains('is-open')) {
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+        drawer.inert = true;
+        burger.setAttribute('aria-expanded', 'false');
+      }
+      clearLock();
+      return;
+    }
+    if (window.innerWidth > 768) { setOpen(false, false); return; }
+    if (!drawer.classList.contains('is-open')) clearLock();
+  }
   function setOpen(next, returnFocus) {
-    if (open === next) return;
+    if (open === next) { if (!next) clearLock(); return; }
     open = next;
     burger.setAttribute('aria-expanded', open ? 'true' : 'false');
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
@@ -1471,10 +1493,10 @@ document.addEventListener('DOMContentLoaded', () => {
       drawer.classList.remove('is-open');
       drawer.setAttribute('aria-hidden', 'true');
       drawer.inert = true;
-      document.documentElement.classList.remove('drawer-lock');
-      document.body.classList.remove('drawer-lock');
+      clearLock();
     }
   }
+  clearLock(); /* never inherit a lock on load */
 
   burger.addEventListener('click', function () { setOpen(!open, !open); });
   /* tapping a section link closes the drawer, then the anchor jump runs */
@@ -1505,9 +1527,15 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault(); items[0].focus();
     }
   });
-  window.addEventListener('resize', function () {
-    if (open && window.innerWidth > 768) setOpen(false, false);
-  });
+  window.addEventListener('resize', syncLock);
+  window.addEventListener('orientationchange', syncLock);
+  window.addEventListener('pageshow', syncLock);
+  if (window.matchMedia) {
+    var desktopMq = window.matchMedia('(min-width: 769px)');
+    var onMq = function (e) { if (e.matches) setOpen(false, false); syncLock(); };
+    if (desktopMq.addEventListener) desktopMq.addEventListener('change', onMq);
+    else if (desktopMq.addListener) desktopMq.addListener(onMq);
+  }
 })();
 
 /* Alive layer v2 — ambient dust, weight-wave name, physics chips,

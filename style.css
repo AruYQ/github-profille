@@ -45,13 +45,16 @@ body[data-theme="braun"]{
 }
 /* background floor lock: dark theme can never strand light text on white,
    and the overscroll/pull-to-refresh area is the same floor, never the
-   webview's default white canvas. overscroll-behavior stops the rubber-band
-   drag that reveals the area above the fixed top bar on iOS; the fixed
-   body::before floor (below) extends past both viewport edges as a second
-   line of defence if the host webview still drags the page. */
-html{background-color:#16171a!important;margin:0;padding:0;overscroll-behavior:none}
+   webview's default white canvas. The fixed body::before floor (below)
+   extends past both viewport edges, so a rubber-band drag reveals the
+   theme floor, never white. Vertical overscroll stays AUTO on purpose:
+   overscroll-behavior:none on html+body, combined with overflow-x on
+   both, is known to strand the page unscrollable in Samsung Internet
+   and some Chrome-on-Windows builds. Only horizontal chaining is off. */
+html{background-color:#16171a!important;margin:0;padding:0;
+  overscroll-behavior-x:none;overscroll-behavior-y:auto}
 html:has(body[data-theme="braun"]){background-color:#d7d4cd!important}
-body{margin:0;padding:0;overscroll-behavior:none;overscroll-behavior-y:none}
+body{margin:0;padding:0;overscroll-behavior-x:none;overscroll-behavior-y:auto}
 body[data-theme="dark"]{background-color:#16171a!important}
 body[data-theme="braun"]{background-color:#d7d4cd!important}
 body:not([data-theme="braun"]){background-color:#16171a!important}
@@ -65,7 +68,7 @@ a,a:link,a:visited{text-decoration:none;color:inherit}
 html{scroll-behavior:smooth;font-size:16px;scroll-padding-top:24px;
   scroll-padding-bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 body{font-family:var(--font-main);background-color:var(--bg);color:var(--text);
-  min-height:100vh;line-height:1.65;overflow-x:hidden;position:relative;
+  min-height:100vh;line-height:1.65;overflow-x:visible;overflow-y:visible;position:relative;
   transition:background-color .35s ease,color .35s ease}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 .page-container{position:relative;z-index:2;max-width:960px;margin:0 auto;padding:40px 24px 105px}
@@ -283,7 +286,13 @@ body[data-theme="braun"]{
 @property --ry{syntax:'<angle>';inherits:true;initial-value:0deg}
 @property --spread{syntax:'<number>';inherits:true;initial-value:.55}
 
-html{overflow-x:clip}
+/* ONE horizontal-overflow guard, on the root only: clip where supported
+   (never creates a scroll container, vertical stays visible), hidden as
+   the pre-clip fallback (root overflow propagates to the viewport, so
+   vertical scrolling stays native). Body must stay overflow:visible —
+   overflow-x:hidden on body makes it a scroll container in Chromium
+   forks and can lock touch/wheel scrolling entirely. */
+html{overflow-x:hidden;overflow-x:clip;overflow-y:visible}
 .projects-list{display:grid;grid-template-columns:repeat(6,1fr);gap:22px;perspective:1200px}
 .project-card{--px:0;--py:0;--rx:0deg;--ry:0deg;--spread:.55;
   grid-column:span 2;padding:0;background:none;box-shadow:none;border-radius:26px;
@@ -635,7 +644,7 @@ html{overflow-x:clip}
 @media (max-width:768px){
   :root{--topbar-h:calc(48px + env(safe-area-inset-top,0px))}
   html{scroll-padding-top:calc(var(--topbar-h) + 16px);scroll-padding-bottom:24px}
-  html.drawer-lock,body.drawer-lock{overflow:hidden;overscroll-behavior:none}
+  html.drawer-lock,body.drawer-lock{overflow:hidden;overscroll-behavior-y:contain}
   .bottom-nav{display:none}
 
   /* thin translucent glass bar, name left, hamburger right */
@@ -1990,5 +1999,41 @@ html.theme-anim .drawer-control{
   .nav-controls--right .toggle-btn.is-popping .toggle-icons,
   .drawer-control:last-child.is-popping::before,
   .drawer-control:last-child.is-popping .toggle-icons{animation:none}
+}
+
+/* ---- scroll compat guard (Windows / Samsung report: page would not
+   scroll). Last word over every legacy layer above, visuals unchanged:
+   the document itself is the only vertical scroller, horizontal guard
+   lives on the root alone, vertical overscroll is never disabled, and
+   no decorative layer can swallow a wheel/touch gesture. ---- */
+html{overflow-x:hidden;overflow-x:clip;overflow-y:visible;
+  overscroll-behavior-x:none;overscroll-behavior-y:auto}
+body{overflow-x:visible;overflow-y:visible;
+  overscroll-behavior-x:none;overscroll-behavior-y:auto;
+  /* a vertical swipe anywhere on the page is a scroll, pinch zoom kept;
+     physics chips / nav drag keep their own touch-action below this */
+  touch-action:pan-y pinch-zoom}
+/* decorative fixed/absolute layers: inert to gestures, children included */
+body::before,.bottom-nav::before,.mobile-topbar::before,
+.hero-ambient,.hero-ambient *,#dustCanvas,
+.nav-shape,.nav-shape *,.nav-fab,.nav-fab *,
+.nav-preview,.nav-preview *,.nav-indicator,.nav-indicator *,
+.nav-drop,.nav-drop *,.drawer-indicator,.drawer-indicator *,
+.stage-mesh-wrap,.stage-mesh-wrap *,.stage-scene,.stage-scene *,
+.project-stage::after,.row-preview,.row-preview *,
+.skeuo-toast,.skeuo-toast *,.topbar-current{pointer-events:none}
+/* chrome bars: a swipe starting on them still scrolls the page;
+   taps on links/toggles/burger are unaffected */
+.mobile-topbar,.bottom-nav,.nav-container,.bottom-nav .nav-link{
+  touch-action:pan-y}
+/* closed drawer can never intercept a gesture, even mid fade-out;
+   only a truly open drawer takes pointer events */
+.mobile-drawer:not(.is-open){pointer-events:none}
+.mobile-drawer.is-open{pointer-events:auto}
+@media (max-width:768px){
+  /* scroll lock exists only while the drawer is open (JS also clears
+     the class on resize/rotate/Escape/link/pageshow) */
+  html.drawer-lock,body.drawer-lock{overflow:hidden;
+    overscroll-behavior-y:contain}
 }
 
