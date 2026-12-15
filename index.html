@@ -39,7 +39,7 @@
     integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
     crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-  <link rel="stylesheet" href="style.css?v=20261214-rust1" />
+  <link rel="stylesheet" href="style.css?v=20261215-bundle1" />
 </head>
 
 <body data-theme="dark" style="background-color:#16171a">
@@ -606,6 +606,7 @@
        Hidden on desktop, where the floating glass navbar below rules. -->
   <header class="mobile-topbar">
     <a href="#hero" class="topbar-brand" aria-label="dust.pth — back to top">dust<span>.pth</span></a>
+    <span class="topbar-current" id="topbarCurrent" aria-hidden="true"></span>
     <button class="topbar-burger" id="drawerToggleBtn" type="button" aria-label="Open menu"
       aria-expanded="false" aria-controls="mobileDrawer">
       <i aria-hidden="true"></i><i aria-hidden="true"></i>
@@ -614,48 +615,59 @@
 
   <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true" inert>
     <nav class="drawer-links" aria-label="Menu">
-      <a href="#about" class="nav-link" data-nav="about">About</a>
-      <a href="#stack" class="nav-link" data-nav="stack">Stack</a>
-      <a href="#projects" class="nav-link" data-nav="projects">Projects</a>
-      <a href="#reach-me" class="nav-link" data-nav="reach-me">Channels</a>
+      <span class="drawer-indicator" id="drawerIndicator" aria-hidden="true"><span class="drawer-blob-drop"></span><span class="drawer-ind-fill"></span></span>
+      <a href="#about" class="nav-link" data-nav="about"><span class="nav-inner"><span class="nav-ico" aria-hidden="true"><i class="fa-solid fa-circle-user"></i></span><span class="nav-label">About</span></span></a>
+      <a href="#stack" class="nav-link" data-nav="stack"><span class="nav-inner"><span class="nav-ico" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span><span class="nav-label">Stack</span></span></a>
+      <a href="#projects" class="nav-link" data-nav="projects"><span class="nav-inner"><span class="nav-ico" aria-hidden="true"><i class="fa-solid fa-shapes"></i></span><span class="nav-label">Projects</span></span></a>
+      <a href="#reach-me" class="nav-link" data-nav="reach-me"><span class="nav-inner"><span class="nav-ico" aria-hidden="true"><i class="fa-solid fa-paper-plane"></i></span><span class="nav-label">Channels</span></span></a>
     </nav>
+    <!-- same ends as the desktop bar: sound left, theme right, mirrored -->
     <div class="drawer-controls">
-      <button class="drawer-control" id="drawerThemeBtn" type="button" aria-pressed="false"
-        aria-label="Toggle theme palette">
-        <i class="fa-solid fa-palette" aria-hidden="true"></i>
-        <span class="dc-text"><span class="dc-label">THEME</span><span class="dc-value" id="drawerThemeValue">Obsidian</span></span>
-      </button>
-      <button class="drawer-control" id="drawerSoundBtn" type="button" aria-pressed="true"
+      <button class="drawer-control toggle-btn" id="drawerSoundBtn" type="button" aria-pressed="true"
         aria-label="Toggle sound effects">
-        <i class="fa-solid fa-volume-high" id="drawerSoundIcon" aria-hidden="true"></i>
+        <span class="dc-ico toggle-icons" aria-hidden="true"><i class="fa-solid fa-volume-xmark ico-a"></i><i class="fa-solid fa-volume-high ico-b"></i></span>
         <span class="dc-text"><span class="dc-label">SOUND</span><span class="dc-value" id="drawerSoundValue">On</span></span>
+      </button>
+      <button class="drawer-control toggle-btn" id="drawerThemeBtn" type="button" aria-pressed="false"
+        aria-label="Toggle theme palette">
+        <span class="dc-ico toggle-icons" aria-hidden="true"><i class="fa-solid fa-moon ico-a"></i><i class="fa-solid fa-sun ico-b"></i></span>
+        <span class="dc-text"><span class="dc-label">THEME</span><span class="dc-value" id="drawerThemeValue">Obsidian</span></span>
       </button>
     </div>
   </div>
 
-  <!-- Floating glass navbar: pill above the bottom edge; active section is a filled pill.
+  <!-- Notch navbar (Aru's reference): rounded floating bar, concave notch
+       in its top edge, active section's icon in a floating circle cradled
+       by the notch; notch + circle travel together between sections.
        Labels follow the live site: About=#about, Stack=#stack,
        Projects=#projects, Channels=#reach-me. -->
   <nav class="bottom-nav" aria-label="Main navigation">
     <div class="nav-container">
-      <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
+      <svg class="nav-shape" aria-hidden="true" focusable="false"><defs><linearGradient id="navBarGrad" x1="0" y1="0" x2="0" y2="1"><stop class="nb-a" offset="0"/><stop class="nb-b" offset="1"/></linearGradient><linearGradient id="navSheenGrad" x1="0" y1="0" x2="0" y2="1"><stop class="ns-a" offset="0"/><stop class="ns-b" offset=".55"/></linearGradient></defs><path id="navShapePath" d=""/><path class="nav-shape-sheen" id="navShapeSheen" d=""/></svg>
+      <span class="nav-fab" id="navIndicator" aria-hidden="true"><span class="nav-fab-core"><span class="nav-fab-ico"><i id="navFabIco" class="fa-solid fa-circle-user"></i></span></span></span>
+      <span class="nav-preview" id="navPreview" aria-hidden="true"></span>
 
-      <div class="nav-links-deck">
-        <a href="#about" class="nav-link" data-nav="about">About</a>
-        <a href="#stack" class="nav-link" data-nav="stack">Stack</a>
-        <a href="#projects" class="nav-link" data-nav="projects">Projects</a>
-        <a href="#reach-me" class="nav-link" data-nav="reach-me">Channels</a>
+      <!-- symmetric layout: one toggle in an equal slot at each end,
+           four identical link slots between them, mirror-balanced
+           around the bar's centre -->
+      <div class="nav-controls nav-controls--left">
+        <button class="skeuo-icon-btn toggle-btn" id="soundToggleBtn" aria-label="Toggle Sound Effects"
+          aria-pressed="true" title="Tactile Haptic Sound">
+          <span class="toggle-icons" aria-hidden="true"><i class="fa-solid fa-volume-xmark ico-a"></i><i class="fa-solid fa-volume-high ico-b"></i></span>
+        </button>
       </div>
 
-      <div class="nav-controls">
-        <button class="skeuo-icon-btn" data-magnetic="4" id="soundToggleBtn" aria-label="Toggle Sound Effects"
-          aria-pressed="true" title="Tactile Haptic Sound">
-          <i class="fa-solid fa-volume-high"></i>
-        </button>
+      <div class="nav-links-deck">
+        <a href="#about" class="nav-link" data-nav="about"><span class="nav-inner"><span class="nav-ico" aria-hidden="true"><i class="fa-solid fa-circle-user"></i></span><span class="nav-label">About</span></span></a>
+        <a href="#stack" class="nav-link" data-nav="stack"><span class="nav-inner"><span class="nav-ico" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span><span class="nav-label">Stack</span></span></a>
+        <a href="#projects" class="nav-link" data-nav="projects"><span class="nav-inner"><span class="nav-ico" aria-hidden="true"><i class="fa-solid fa-shapes"></i></span><span class="nav-label">Projects</span></span></a>
+        <a href="#reach-me" class="nav-link" data-nav="reach-me"><span class="nav-inner"><span class="nav-ico" aria-hidden="true"><i class="fa-solid fa-paper-plane"></i></span><span class="nav-label">Channels</span></span></a>
+      </div>
 
-        <button class="skeuo-icon-btn" data-magnetic="4" id="themeToggleBtn" aria-label="Toggle Theme Palette"
+      <div class="nav-controls nav-controls--right">
+        <button class="skeuo-icon-btn toggle-btn" id="themeToggleBtn" aria-label="Toggle Theme Palette"
           aria-pressed="false" title="Toggle Palette Style">
-          <i class="fa-solid fa-palette"></i>
+          <span class="toggle-icons" aria-hidden="true"><i class="fa-solid fa-moon ico-a"></i><i class="fa-solid fa-sun ico-b"></i></span>
         </button>
       </div>
     </div>
@@ -669,13 +681,7 @@
     </a>
   </footer>
 
-  
-  
-
-
-
-
-  <script src="script.js?v=20261214-rust1"></script>
+  <script src="script.js?v=20261215-bundle1"></script>
 </body>
 
 </html>

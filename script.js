@@ -28,6 +28,7 @@ window.__dustLoop = (function () {
     wake: schedule
   };
 })();
+
 /* script.js from AruYQ/github-profille@master; only navbar spy/aria patched */
 /**
  * dust.pth (AruYQ) - Tactile Industrial Logic & Symmetrical Physics
@@ -76,6 +77,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         osc.start(now);
         osc.stop(now + 0.042);
+      } else if (type === 'pop-off') {
+        // Softer falling pop: sound switching off
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(540, now);
+        osc.frequency.exponentialRampToValueAtTime(330, now + 0.07);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.085);
       } else if (type === 'pop') {
         // Subtle pneumatic toggle/pop
         osc.type = 'triangle';
@@ -97,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Attach tactile audio feedback to tactile components
-  const tactileSelectors = '.skeuo-btn, .skeuo-icon-btn, .channel-row, .nav-link, .tech-tag, .chip, .collab-pill, .topbar-burger, .topbar-brand, .footer-top, .scroll-down-hint, .row-repo';
+  const tactileSelectors = '.skeuo-btn, .channel-row, .nav-link, .tech-tag, .chip, .collab-pill, .topbar-burger, .topbar-brand, .footer-top, .scroll-down-hint, .row-repo';
   document.querySelectorAll(tactileSelectors).forEach(el => {
     el.addEventListener('click', () => {
       playTactileAudio('click');
@@ -105,6 +117,24 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   window.__dustPlay = playTactileAudio;
+
+  /* toggle press pop: retriggerable spring on the icon stack; spam
+     clicks restart it cleanly and state always ends where the last
+     click left it */
+  const prefersReduced = () =>
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function popToggle(el) {
+    if (!el || prefersReduced()) return;
+    el.classList.remove('is-popping');
+    void el.offsetWidth;
+    el.classList.add('is-popping');
+    clearTimeout(el._popT);
+    el._popT = setTimeout(() => el.classList.remove('is-popping'), 580);
+  }
+  window.__popToggle = popToggle;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.documentElement.classList.add('toggles-ready');
+  }));
   /* --------------------------------------------------------------------------
      2. THEME TOGGLE (Dark Obsidian Slate <-> Braun Dieter Rams Gray)
      -------------------------------------------------------------------------- */
@@ -127,31 +157,24 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     applyTheme(savedTheme);
 
-    let vtBusy = false, vtQueued = false;
-    themeToggleBtn.addEventListener('click', (e) => {
-      if (vtBusy) { vtQueued = !vtQueued; return; }
-      const r = themeToggleBtn.getBoundingClientRect();
-      const ox = e.clientX || (r.width ? r.left + r.width / 2 : window.innerWidth / 2);
-      const oy = e.clientY || (r.height ? r.top + r.height / 2 : window.innerHeight - 60);
-      document.documentElement.style.setProperty('--vt-x', ox + 'px');
-      document.documentElement.style.setProperty('--vt-y', oy + 'px');
+    let themeAnimTimer = null;
+    themeToggleBtn.addEventListener('click', () => {
+      popToggle(themeToggleBtn);
       const target = document.body.getAttribute('data-theme') === 'braun' ? 'dark' : 'braun';
-      let next = target;
-      const update = () => { next = applyTheme(target); };
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!reduced && document.startViewTransition) {
-        vtBusy = true;
-        const vt = document.startViewTransition(update);
-        const done = () => { vtBusy = false; if (vtQueued) { vtQueued = false; themeToggleBtn.click(); } };
-        if (vt && vt.finished) vt.finished.then(done, done); else setTimeout(done, 700);
-        setTimeout(() => { if (vtBusy) done(); }, 1200); /* never strand the guard */
-      } else {
-        update();
+      /* whole-palette crossfade in place: every colour retargets from
+         wherever it currently is, so spam clicks never blink, queue,
+         or strand a half-swapped palette */
+      if (!prefersReduced()) {
+        document.documentElement.classList.add('theme-anim');
+        clearTimeout(themeAnimTimer);
+        themeAnimTimer = setTimeout(() =>
+          document.documentElement.classList.remove('theme-anim'), 540);
       }
+      const next = applyTheme(target);
       try { localStorage.setItem('dust_theme', next); } catch (e) {}
       playTactileAudio('pop');
-
-      showToast(`Switched to ${next === 'dark' ? 'Dark Obsidian' : 'Braun Warm Gray'} Palette`);
+      showToast(next === 'dark' ? 'Theme \u00b7 Obsidian' : 'Theme \u00b7 Braun',
+        next === 'dark' ? 'fa-solid fa-moon' : 'fa-solid fa-sun');
     });
   }
 
@@ -160,16 +183,17 @@ document.addEventListener('DOMContentLoaded', () => {
      -------------------------------------------------------------------------- */
   if (soundToggleBtn) {
     soundToggleBtn.addEventListener('click', () => {
-      soundEnabled = !soundEnabled;
-      soundToggleBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
-      const icon = soundToggleBtn.querySelector('i');
+      popToggle(soundToggleBtn);
       if (soundEnabled) {
-        icon.className = 'fa-solid fa-volume-high';
-        playTactileAudio('pop');
-        showToast('Tactile audio feedback: ON');
+        playTactileAudio('pop-off'); /* heard before the mute lands */
+        soundEnabled = false;
+        soundToggleBtn.setAttribute('aria-pressed', 'false');
+        showToast('Sound \u00b7 Off', 'fa-solid fa-volume-xmark');
       } else {
-        icon.className = 'fa-solid fa-volume-xmark';
-        showToast('Tactile audio feedback: OFF');
+        soundEnabled = true;
+        soundToggleBtn.setAttribute('aria-pressed', 'true');
+        playTactileAudio('pop');
+        showToast('Sound \u00b7 On', 'fa-solid fa-volume-high');
       }
     });
   }
@@ -178,10 +202,20 @@ document.addEventListener('DOMContentLoaded', () => {
      4. CLIPBOARD COPY & TACTILE TOAST NOTIFICATION
      -------------------------------------------------------------------------- */
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg, iconClass) {
     if (!toastNotification) return;
     toastMessage.textContent = msg;
+    if (iconClass) {
+      const ti = toastNotification.querySelector('i');
+      if (ti) ti.className = iconClass;
+    }
+    const wasActive = toastNotification.classList.contains('active');
     toastNotification.classList.add('active');
+    if (wasActive && !prefersReduced()) {
+      toastNotification.classList.remove('is-refresh');
+      void toastNotification.offsetWidth;
+      toastNotification.classList.add('is-refresh');
+    }
 
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
@@ -218,15 +252,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* Scroll spy: the last anchor past the reading line (32% down the
      viewport) is current; page bottom keeps Channels active. Clicking a
-     link activates it immediately and locks the spy until the reader
-     scrolls manually, so it stays active after an anchor jump. */
-  let spyLock = false;
+     link activates it immediately; the spy then tracks the native
+     smooth scroll (hysteresis keeps the indicator from flickering). */
   /* sliding indicator: one filled pill travels to the active section.
      First placement is instant (no slide-in from the edge on load). */
   const navIndicator = document.getElementById('navIndicator');
   const navBox = document.querySelector('.nav-container');
   const spyOrder = ['about', 'stack', 'projects', 'reach-me'];
-  let spyTops = null, spyDocH = 0, spyProgressShown = -1, spyHintHidden = null;
+  let spyTops = null, spyDocH = 0, spyHintHidden = null;
   function measureSpy() {
     const sy = window.scrollY || 0;
     spyTops = {};
@@ -237,34 +270,600 @@ document.addEventListener('DOMContentLoaded', () => {
     spyDocH = document.documentElement.scrollHeight;
   }
   window.__spyInvalidate = () => { spyTops = null; };
+  /* ---- floating liquid blob: two edge springs. The leading edge is
+     stiff, the trailing edge lazy, so the blob stretches as it is scooped
+     off a label, narrows as the tail catches up, and squash-bounces when
+     it pours into the next label. Hover pulls it (surface tension),
+     press squashes it, drag carries it and snaps to the nearest label.
+     Runs on the shared loop only while unsettled; spam clicks simply
+     retarget the springs mid-flight. ---- */
+  const blobDrop = navIndicator ? navIndicator.querySelector('.nav-blob-drop') : null;
+  /* ONE unified spring carries notch + circle + icon
+     as a single body: centre cx (omega 12, zeta .94 — near critically
+     damped, no visible overshoot, ~0.5s premium glide) and width w
+     (omega 10.5, zeta .95). Integrated in closed form, so motion is
+     identical at 60/120Hz and spam retargets keep position + velocity. */
+  const blob = { L: 0, R: 100, cx: 50, vx: 0, w: 100, vw: 0, tL: 0, tR: 100, baseW: 100,
+    init: false, hoverDir: 0, hoverAmt: 0, hoverTarget: 0, hoverLink: null,
+    press: 0, pressV: 0, pressTarget: 0, speedSm: 0, travelling: false, peak: 0,
+    dragging: false, dragCX: 0, dragVel: 0, dragVelSm: 0 };
+  const drawerBlob = { T: 0, B: 58, cy: 29, vy: 0, h: 58, vh: 0, tT: 0, tB: 58,
+    baseH: 58, init: false, speedSm: 0, travelling: false, peak: 0 };
+  /* whole-navbar liquid body: springs own its transform. x/y is the
+     scooped offset (drag follow, then bounce home), s is stretch
+     (positive = tall, negative = press squash), lift is the hover
+     scoop, gloss follows the pointer, condensed shrinks it a touch
+     once the page scrolls. Scroll velocity stretches it tall with
+     inertia lag; section changes lunge it toward the new label. */
+  const navBody = { x: 0, y: 0, vx: 0, vy: 0, dragTX: 0, dragTY: 0, dragging: false,
+    s: 0, vs: 0, lift: 0, liftTarget: 0, press: 0, pressTarget: 0,
+    gloss: 30, glossTarget: 30, condensed: 0, condensedTarget: 0, scrollVel: 0 };
+  const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+  function liquidReduced() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function springEdge(pos, vel, target, k, c, dt) {
+    vel += ((target - pos) * k - vel * c) * dt;
+    pos += vel * dt;
+    return [pos, vel];
+  }
+  /* exact damped-oscillator step: frame-rate independent, no Euler
+     jitter, velocity survives retargeting untouched */
+  function springExact(pos, vel, target, omega, zeta, dt) {
+    const d = pos - target, a = zeta * omega;
+    if (zeta >= 1) {
+      const e = Math.exp(-omega * dt);
+      return [target + e * (d + (vel + omega * d) * dt),
+              e * (vel - omega * (vel + omega * d) * dt)];
+    }
+    const wd = omega * Math.sqrt(1 - zeta * zeta);
+    const e = Math.exp(-a * dt), cos = Math.cos(wd * dt), sin = Math.sin(wd * dt);
+    return [target + e * (d * cos + ((vel + a * d) / wd) * sin),
+            e * (vel * cos - ((omega * omega * d + a * vel) / wd) * sin)];
+  }
+  /* notch + floating circle: the springs carry the active link's two
+     edges; their centre is where the notch dips and the circle sits.
+     Fast travel shallows/widens the dip and stretches the circle along
+     its path (liquid), settling deepens the dip as it lands. The SVG
+     path is only rewritten when the geometry actually changes. */
+  const navShapePaths = navBox ? Array.from(navBox.querySelectorAll('.nav-shape path')) : [];
+  let lastNotchKey = '';
+  function notchPath(W, H, cx, nw, d) {
+    const r = Math.min(30, H / 2);
+    const f = v => v.toFixed(1);
+    /* near either end the dip narrows asymmetrically instead of
+       spilling past the corner into a spike */
+    const nwL = Math.min(nw, Math.max(26, cx - r - 2));
+    const nwR = Math.min(nw, Math.max(26, W - r - 2 - cx));
+    const cL = Math.min(34, nwL * .78), cR = Math.min(34, nwR * .78);
+    return 'M' + f(r) + ' 0H' + f(cx - nwL) +
+      'C' + f(cx - nwL + nwL * .42) + ' 0 ' + f(cx - cL) + ' ' + f(d) + ' ' + f(cx) + ' ' + f(d) +
+      'C' + f(cx + cR) + ' ' + f(d) + ' ' + f(cx + nwR - nwR * .42) + ' 0 ' + f(cx + nwR) + ' 0' +
+      'H' + f(W - r) + 'Q' + f(W) + ' 0 ' + f(W) + ' ' + f(r) +
+      'V' + f(H - r) + 'Q' + f(W) + ' ' + f(H) + ' ' + f(W - r) + ' ' + f(H) +
+      'H' + f(r) + 'Q0 ' + f(H) + ' 0 ' + f(H - r) +
+      'V' + f(r) + 'Q0 0 ' + f(r) + ' 0Z';
+  }
+  function renderBlob() {
+    if (!navIndicator || !navBox) return;
+    const cx = blob.cx;
+    /* deformation reads the smoothed speed, never raw velocity, so
+       stretch/tilt/lift breathe instead of jittering frame to frame */
+    const flow = Math.tanh(blob.speedSm / 700);
+    const sx = 1 + flow * .095 + blob.press * .06;
+    const sy = 1 - flow * .052 - blob.press * .1;
+    const rot = Math.tanh(blob.vx / 900) * 3.5;
+    const lift = flow * 5; /* the circle rises out of the dip mid-flight */
+    navIndicator.style.transform = 'translate3d(' + (cx - 29).toFixed(2) + 'px,' +
+      (-27 - lift).toFixed(2) + 'px,0) scale(' + sx.toFixed(4) + ',' +
+      sy.toFixed(4) + ') rotate(' + rot.toFixed(2) + 'deg)';
+    const W = navBox.offsetWidth, H = navBox.offsetHeight;
+    if (!W || !H || !navShapePaths.length) return;
+    const nw = 54 + flow * 8;
+    const d = 25 - flow * 5 + blob.press * 2;
+    const ccx = clampN(cx, 40, W - 40);
+    const key = [ccx.toFixed(1), nw.toFixed(1), d.toFixed(1), W, H].join('|');
+    if (key !== lastNotchKey) {
+      lastNotchKey = key;
+      const path = notchPath(W, H, ccx, nw, d);
+      navShapePaths.forEach(el => el.setAttribute('d', path));
+      const svg = navShapePaths[0].ownerSVGElement;
+      if (svg) svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    }
+  }
+  function renderDrawerBlob() {
+    const el = document.getElementById('drawerIndicator');
+    if (!el) return;
+    const h = Math.max(24, drawerBlob.h);
+    const vel = drawerBlob.vy;
+    const speed = Math.tanh(drawerBlob.speedSm / 650);
+    el.style.transform = 'translate3d(0,' + (drawerBlob.cy - 29).toFixed(2) + 'px,0) scaleY(' +
+      (h / 58).toFixed(4) + ')';
+    const rLead = 18 + 7 * speed, rTrail = 18 - 7 * speed;
+    el.style.borderRadius = vel >= 0
+      ? rTrail + 'px ' + rTrail + 'px ' + rLead + 'px ' + rLead + 'px'
+      : rLead + 'px ' + rLead + 'px ' + rTrail + 'px ' + rTrail + 'px';
+    el.style.setProperty('--blob-hy', (50 + clampN(vel * .03, -34, 34)).toFixed(1) + '%');
+    const drop = el.querySelector('.drawer-blob-drop');
+    if (drop) {
+      const stretch = clampN((h - drawerBlob.baseH) / 70, 0, 1);
+      const sy = h / 58;
+      const tailY = drawerBlob.cy + (vel >= 0 ? -h / 2 : h / 2);
+      const dropWorld = tailY + (vel >= 0 ? -1 : 1) * (3 + stretch * 13);
+      const localY = (dropWorld - (drawerBlob.cy - 29)) / sy - 15;
+      drop.style.opacity = (stretch * .95).toFixed(3);
+      drop.style.transform = 'translateY(' + localY.toFixed(1) + 'px) scale(' +
+        (0.35 + stretch * .8).toFixed(3) + ',' + ((0.35 + stretch * .8) / sy).toFixed(3) + ')';
+    }
+  }
+  function renderNavBody() {
+    if (!navBox) return;
+    const base = 1 - .03 * navBody.condensed;
+    const sx = base * (1 - navBody.s * .65);
+    const sy = base * (1 + navBody.s);
+    const rot = clampN(navBody.vx * .0035 + navBody.x * .012, -1.8, 1.8);
+    const skew = clampN(navBody.vx * .005, -3, 3);
+    navBox.style.transform = 'translate3d(' + navBody.x.toFixed(2) + 'px,' +
+      (navBody.y - navBody.lift * 5 - navBody.condensed * 2).toFixed(2) + 'px,0) scale(' +
+      sx.toFixed(4) + ',' + sy.toFixed(4) + ') skewX(' + skew.toFixed(2) +
+      'deg) rotate(' + rot.toFixed(2) + 'deg)';
+    navBox.style.setProperty('--nav-gloss-x', navBody.gloss.toFixed(1) + '%');
+    const shell = navBox.parentElement;
+    if (shell) {
+      const out = 2 + clampN(Math.abs(navBody.vx) * .022, 0, 11) +
+        clampN(Math.abs(navBody.s) * 80, 0, 6) - navBody.press * 3;
+      shell.style.setProperty('--drop-out', out.toFixed(1) + 'px');
+      shell.style.setProperty('--drop-sy', (1 + navBody.s * 1.5).toFixed(3));
+    }
+    /* mobile top bar shares the stretch through these vars */
+    document.body.style.setProperty('--liquid-sx', (1 - navBody.s * .5).toFixed(4));
+    document.body.style.setProperty('--liquid-sy', (1 + navBody.s * .8).toFixed(4));
+  }
+  function liquidTick(now, dt) {
+    let busy = false;
+    const ease = rate => 1 - Math.exp(-dt * rate);
+    /* hover surface-tension only at rest; it never fights a glide */
+    if (blob.hoverLink && blob.hoverLink.classList.contains('active')) blob.hoverTarget = 0;
+    if (blob.travelling || blob.dragging) blob.hoverTarget = 0;
+    blob.hoverAmt += (blob.hoverTarget - blob.hoverAmt) * ease(9);
+    [blob.press, blob.pressV] = springExact(blob.press, blob.pressV, blob.pressTarget, 16, .9, dt);
+    blob.dragVelSm += ((blob.dragging ? blob.dragVel : 0) - blob.dragVelSm) * ease(10);
+    let tCx = (blob.tL + blob.tR) / 2, tW = blob.tR - blob.tL;
+    if (blob.dragging) {
+      tCx = blob.dragCX;
+      tW = blob.baseW * 1.1 + Math.min(30, Math.abs(blob.dragVelSm) * .03);
+    } else if (blob.hoverAmt > .01 && blob.hoverDir !== 0) {
+      tCx += blob.hoverDir * 5 * blob.hoverAmt;
+      tW += 9 * blob.hoverAmt;
+    }
+    blob.effCx = tCx; blob.effW = tW;
+    /* the one spring: stiffer only while a finger carries it */
+    [blob.cx, blob.vx] = blob.dragging
+      ? springExact(blob.cx, blob.vx, tCx, 17, 1, dt)
+      : springExact(blob.cx, blob.vx, tCx, 12, .94, dt);
+    [blob.w, blob.vw] = springExact(blob.w, blob.vw, tW, 10.5, .95, dt);
+    blob.L = blob.cx - blob.w / 2; blob.R = blob.cx + blob.w / 2;
+    blob.speedSm += (Math.abs(blob.vx) - blob.speedSm) * ease(11);
+    if (!blob.dragging && Math.abs(tCx - blob.cx) > 6) {
+      blob.travelling = true;
+      blob.peak = Math.max(blob.peak, blob.speedSm);
+    }
+    if (blob.travelling && !blob.dragging && blob.hoverAmt < .05 &&
+        Math.abs(tCx - blob.cx) < 1.4 && Math.abs(blob.vx) < 70) {
+      blob.travelling = false;
+      if (blob.peak > 140 && typeof onNavLand === 'function') onNavLand();
+      blob.peak = 0;
+    }
+    /* drawer indicator: same spring language, vertical */
+    const tCy = (drawerBlob.tT + drawerBlob.tB) / 2, tH = drawerBlob.tB - drawerBlob.tT;
+    [drawerBlob.cy, drawerBlob.vy] = springExact(drawerBlob.cy, drawerBlob.vy, tCy, 12, .94, dt);
+    [drawerBlob.h, drawerBlob.vh] = springExact(drawerBlob.h, drawerBlob.vh, tH, 10.5, .95, dt);
+    drawerBlob.T = drawerBlob.cy - drawerBlob.h / 2;
+    drawerBlob.B = drawerBlob.cy + drawerBlob.h / 2;
+    drawerBlob.speedSm += (Math.abs(drawerBlob.vy) - drawerBlob.speedSm) * ease(11);
+    if (Math.abs(tCy - drawerBlob.cy) > 6) {
+      drawerBlob.travelling = true;
+      drawerBlob.peak = Math.max(drawerBlob.peak, drawerBlob.speedSm);
+    }
+    if (drawerBlob.travelling && Math.abs(tCy - drawerBlob.cy) < 1.4 &&
+        Math.abs(drawerBlob.vy) < 70) {
+      drawerBlob.travelling = false;
+      if (drawerBlob.peak > 120 && typeof onDrawerLand === 'function') onDrawerLand();
+      drawerBlob.peak = 0;
+    }
+    /* navbar body: calm, well-damped; it never lunges against the glide */
+    const lagY = navBody.dragging ? 0 : clampN(navBody.scrollVel * .03, -3, 3);
+    const tx = navBody.dragging ? navBody.dragTX : 0;
+    const ty = navBody.dragging ? navBody.dragTY : lagY;
+    [navBody.x, navBody.vx] = springExact(navBody.x, navBody.vx, tx, 10, .92, dt);
+    [navBody.y, navBody.vy] = springExact(navBody.y, navBody.vy, ty, 10, .92, dt);
+    navBody.lift += (navBody.liftTarget - navBody.lift) * ease(8);
+    navBody.press += (navBody.pressTarget - navBody.press) * ease(12);
+    navBody.gloss += (navBody.glossTarget - navBody.gloss) * ease(7);
+    navBody.condensed += (navBody.condensedTarget - navBody.condensed) * ease(6);
+    const sTarget = navBody.press * -.052 +
+      clampN(Math.abs(navBody.scrollVel) * .0011, 0, .042) +
+      navBody.lift * .011 +
+      (navBody.dragging ? clampN(Math.hypot(navBody.vx, navBody.vy) * .00004, 0, .03) : 0);
+    [navBody.s, navBody.vs] = springExact(navBody.s, navBody.vs, sTarget, 11.5, .85, dt);
+    navBody.s = clampN(navBody.s, -.085, .085);
+    navBody.scrollVel *= Math.pow(0.015, dt);
+    if (Math.abs(navBody.scrollVel) < .4) navBody.scrollVel = 0;
+    renderBlob();
+    renderDrawerBlob();
+    renderNavBody();
+    const settled = Math.abs(blob.effCx - blob.cx) < .12 &&
+      Math.abs(blob.effW - blob.w) < .12 &&
+      Math.abs(blob.vx) < 5 && Math.abs(blob.vw) < 5 && blob.speedSm < 18 &&
+      Math.abs(blob.press - blob.pressTarget) < .01 && Math.abs(blob.pressV) < .05 &&
+      Math.abs(blob.hoverAmt - blob.hoverTarget) < .01 && !blob.dragging;
+    const dSettled = Math.abs(tCy - drawerBlob.cy) < .12 &&
+      Math.abs(tH - drawerBlob.h) < .12 &&
+      Math.abs(drawerBlob.vy) < 5 && Math.abs(drawerBlob.vh) < 5 &&
+      drawerBlob.speedSm < 18;
+    const sRest = navBody.pressTarget * -.052 + navBody.liftTarget * .011;
+    const bSettled = !navBody.dragging && navBody.scrollVel === 0 &&
+      Math.abs(navBody.x) < .12 && Math.abs(navBody.y) < .12 &&
+      Math.abs(navBody.vx) < 5 && Math.abs(navBody.vy) < 5 &&
+      Math.abs(navBody.s - sRest) < .0012 && Math.abs(navBody.vs) < .01 &&
+      Math.abs(navBody.lift - navBody.liftTarget) < .01 &&
+      Math.abs(navBody.press - navBody.pressTarget) < .01 &&
+      Math.abs(navBody.gloss - navBody.glossTarget) < .4 &&
+      Math.abs(navBody.condensed - navBody.condensedTarget) < .01;
+    if (!settled || !dSettled || !bSettled) busy = true;
+    else {
+      blob.cx = blob.effCx; blob.w = blob.effW; blob.vx = blob.vw = 0;
+      blob.speedSm = 0; blob.L = blob.cx - blob.w / 2; blob.R = blob.cx + blob.w / 2;
+      drawerBlob.cy = tCy; drawerBlob.h = tH; drawerBlob.vy = drawerBlob.vh = 0;
+      drawerBlob.speedSm = 0;
+      drawerBlob.T = drawerBlob.cy - drawerBlob.h / 2;
+      drawerBlob.B = drawerBlob.cy + drawerBlob.h / 2;
+      navBody.x = navBody.y = navBody.vx = navBody.vy = 0;
+      navBody.s = sRest; navBody.vs = 0;
+      navBody.lift = navBody.liftTarget; navBody.press = navBody.pressTarget;
+      navBody.gloss = navBody.glossTarget;
+      navBody.condensed = navBody.condensedTarget;
+      renderBlob(); renderDrawerBlob(); renderNavBody();
+    }
+    return busy;
+  }
+  window.__dustLoop.add(liquidTick);
+  function liquidWake() { window.__dustLoop.wake(); }
+  /* link offsetLeft is relative to the deck, not the bar: walk up so
+     notch + circle centre exactly over the active label */
+  function navLinkLeft(link) {
+    let x = 0, el = link;
+    while (el && el !== navBox) { x += el.offsetLeft; el = el.offsetParent; }
+    return x;
+  }
   function moveNavIndicator() {
     if (!navIndicator) return;
     const box = navIndicator.parentElement;
     const active = box.querySelector('.nav-link.active');
     if (!active || !active.offsetWidth) { navIndicator.style.opacity = '0'; return; }
     navIndicator.style.opacity = '1';
-    navIndicator.style.transform = 'translate3d(' + active.offsetLeft + 'px,0,0) scaleX(' +
-      (active.offsetWidth / 100).toFixed(3) + ')';
+    blob.tL = navLinkLeft(active);
+    blob.tR = blob.tL + active.offsetWidth;
+    blob.baseW = active.offsetWidth;
+    blob.hoverTarget = 0; blob.hoverLink = null; /* glide owns the motion */
+    if (!blob.init || liquidReduced()) {
+      blob.init = true;
+      blob.cx = (blob.tL + blob.tR) / 2; blob.w = blob.tR - blob.tL;
+      blob.vx = blob.vw = 0; blob.speedSm = 0; blob.travelling = false; blob.peak = 0;
+      blob.L = blob.tL; blob.R = blob.tR;
+      renderBlob();
+    } else liquidWake();
     if (!box.classList.contains('has-indicator')) {
       requestAnimationFrame(() => box.classList.add('has-indicator'));
     }
   }
-  let currentNav = null;
+  const drawerIndicator = document.getElementById('drawerIndicator');
+  const mobileDrawer = document.getElementById('mobileDrawer');
+  const topbarCurrent = document.getElementById('topbarCurrent');
+  const navPreview = document.getElementById('navPreview');
+  const navFabIco = document.getElementById('navFabIco');
+  const navMeta = {
+    'about': ['About', 'fa-circle-user'],
+    'stack': ['Stack', 'fa-layer-group'],
+    'projects': ['Projects', 'fa-shapes'],
+    'reach-me': ['Channels', 'fa-paper-plane']
+  };
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function moveDrawerIndicator() {
+    if (!drawerIndicator || !mobileDrawer) return;
+    const active = mobileDrawer.querySelector('.nav-link.active');
+    if (!active || !active.offsetHeight) { drawerIndicator.style.opacity = '0'; return; }
+    drawerIndicator.style.opacity = '1';
+    drawerBlob.tT = active.offsetTop;
+    drawerBlob.tB = active.offsetTop + active.offsetHeight;
+    drawerBlob.baseH = active.offsetHeight;
+    if (!drawerBlob.init || liquidReduced()) {
+      drawerBlob.init = true;
+      drawerBlob.cy = (drawerBlob.tT + drawerBlob.tB) / 2;
+      drawerBlob.h = drawerBlob.tB - drawerBlob.tT;
+      drawerBlob.vy = drawerBlob.vh = 0; drawerBlob.speedSm = 0;
+      drawerBlob.travelling = false; drawerBlob.peak = 0;
+      drawerBlob.T = drawerBlob.tT; drawerBlob.B = drawerBlob.tB;
+      renderDrawerBlob();
+    } else liquidWake();
+  }
+  /* surface tension, press squash, and light drag on the desktop blob */
+  if (navBox && navIndicator) {
+    const deckLinks = Array.from(navBox.querySelectorAll('.nav-link'));
+    let suppressClickUntil = 0;
+    deckLinks.forEach(link => {
+      const pull = () => {
+        if (liquidReduced() || link.classList.contains('active') || blob.dragging || blob.travelling) return;
+        const c = navLinkLeft(link) + link.offsetWidth / 2;
+        blob.hoverDir = c >= (blob.tL + blob.tR) / 2 ? 1 : -1;
+        blob.hoverLink = link;
+        blob.hoverTarget = 1;
+        liquidWake();
+      };
+      const release = () => { blob.hoverTarget = 0; blob.hoverLink = null; liquidWake(); };
+      link.addEventListener('mouseenter', pull);
+      link.addEventListener('focus', pull);
+      link.addEventListener('mouseleave', release);
+      link.addEventListener('blur', release);
+    });
+    /* hover scoops the whole droplet up; gloss follows the pointer */
+    navBox.addEventListener('pointerenter', e => {
+      if (liquidReduced() || e.pointerType === 'touch') return;
+      navBody.liftTarget = 1; liquidWake();
+    });
+    navBox.addEventListener('pointerleave', () => {
+      navBody.liftTarget = 0; navBody.glossTarget = 30; liquidWake();
+    });
+    navBox.addEventListener('focusin', () => {
+      if (!liquidReduced()) { navBody.liftTarget = 1; liquidWake(); }
+    });
+    navBox.addEventListener('focusout', () => {
+      if (!navBox.contains(document.activeElement)) {
+        navBody.liftTarget = 0; liquidWake();
+      }
+    });
+    let dragStart = null;
+    const toLocalX = clientX => {
+      const r = navBox.getBoundingClientRect();
+      return (clientX - r.left) * (navBox.offsetWidth / Math.max(1, r.width));
+    };
+    const beginGrab = e => {
+      navBody.dragging = true;
+      navBox.classList.add('is-grabbing');
+      try { navBox.setPointerCapture(e.pointerId); } catch (err) {}
+    };
+    navBox.addEventListener('pointerdown', e => {
+      if (liquidReduced() || e.button > 0) return;
+      const onLink = !!e.target.closest('.nav-link');
+      const onControl = !!e.target.closest('.nav-controls');
+      navBody.pressTarget = 1;
+      if (onLink) blob.pressTarget = 1;
+      if (onControl) { liquidWake(); return; } /* toggles stay toggles */
+      dragStart = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId,
+        mode: onLink ? 'link' : 'body', moved: false,
+        maxX: clampN((window.innerWidth - navBox.offsetWidth) / 2 - 20, 16, 52) };
+      liquidWake();
+    });
+    navBox.addEventListener('pointermove', e => {
+      if (liquidReduced()) return;
+      if (!dragStart) { /* gloss drift only */
+        const r = navBox.getBoundingClientRect();
+        if (r.width) {
+          navBody.glossTarget = clampN((e.clientX - r.left) / r.width * 100, 8, 92);
+          liquidWake();
+        }
+        return;
+      }
+      if (e.pointerId !== dragStart.id) return;
+      const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+      if (!navBody.dragging) {
+        if (dragStart.mode === 'link' && Math.abs(dx) >= 12 &&
+            Math.abs(dx) >= Math.abs(dy)) {
+          blob.dragging = true;
+          blob.hoverTarget = 0;
+          navBox.classList.add('is-dragging');
+          beginGrab(e);
+        } else return;
+      }
+      dragStart.moved = true;
+      navBody.dragTX = 0; navBody.dragTY = 0; /* bar stays; circle travels */
+      if (blob.dragging) {
+        const now = performance.now();
+        const cx = toLocalX(e.clientX);
+        const centers = deckLinks.map(l => navLinkLeft(l) + l.offsetWidth / 2);
+        blob.dragCX = clampN(cx, centers[0], centers[centers.length - 1]);
+        blob.dragVel = (blob.dragCX - (dragStart.cx !== undefined ? dragStart.cx : blob.dragCX)) /
+          Math.max(1, now - dragStart.t) * 1000;
+        dragStart.cx = blob.dragCX; dragStart.t = now;
+        let nearest = deckLinks[0], best = 1e9;
+        deckLinks.forEach((l, i) => {
+          const d = Math.abs(centers[i] - blob.dragCX);
+          if (d < best) { best = d; nearest = l; }
+        });
+        deckLinks.forEach(l => l.classList.toggle('drag-near', l === nearest));
+      }
+      liquidWake();
+    });
+    const endDrag = e => {
+      blob.pressTarget = 0;
+      navBody.pressTarget = 0;
+      liquidWake();
+      if (!dragStart || (e.pointerId !== undefined && e.pointerId !== dragStart.id)) return;
+      const wasBlobDrag = blob.dragging, wasMoved = dragStart.moved;
+      dragStart = null;
+      navBody.dragging = false;
+      navBody.dragTX = navBody.dragTY = 0;
+      navBox.classList.remove('is-grabbing');
+      if (wasMoved) suppressClickUntil = performance.now() + 350;
+      if (!wasBlobDrag) { liquidWake(); return; }
+      blob.dragging = false;
+      blob.dragVel = 0;
+      navBox.classList.remove('is-dragging');
+      const nearest = deckLinks.find(l => l.classList.contains('drag-near')) ||
+        navBox.querySelector('.nav-link.active');
+      deckLinks.forEach(l => l.classList.remove('drag-near'));
+      if (nearest) nearest.click(); /* snap + navigate; springs pour it home */
+      liquidWake();
+    };
+    navBox.addEventListener('pointerup', endDrag);
+    navBox.addEventListener('pointercancel', endDrag);
+    window.addEventListener('pointerup', () => {
+      blob.pressTarget = 0; navBody.pressTarget = 0; liquidWake();
+    });
+    /* scroll inertia: the droplet stretches tall and lags, then
+       squash-settles when the page stops. Native scroll untouched. */
+    let lastScrollY = window.scrollY || 0;
+    navBody.condensed = navBody.condensedTarget = lastScrollY > 48 ? 1 : 0;
+    renderNavBody();
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY || 0;
+      const dy = y - lastScrollY;
+      lastScrollY = y;
+      const condensed = y > 48 ? 1 : 0;
+      if (condensed !== navBody.condensedTarget) navBody.condensedTarget = condensed;
+      if (liquidReduced()) return;
+      navBody.scrollVel = clampN(navBody.scrollVel * .55 + dy * .9, -90, 90);
+      if (Math.abs(dy) > .5) liquidWake();
+    }, { passive: true });
+    navBox.addEventListener('click', e => {
+      if (performance.now() < suppressClickUntil && e.isTrusted) {
+        e.preventDefault(); e.stopPropagation();
+      }
+    }, true);
+  }
+  let celebrateTimer = null, landTimer = null, burstDots = [];
+  /* departure: only the mobile top bar announces; the circle itself
+     just glides. Squash, icon settle and burst wait for touchdown so
+     the whole unit moves as one. */
+  function celebrateNav(id) {
+    if (reducedMotion.matches) return;
+    if (topbarCurrent) {
+      topbarCurrent.classList.remove('is-pop');
+      void topbarCurrent.offsetWidth;
+      topbarCurrent.classList.add('is-pop');
+    }
+    const topbar = document.querySelector('.mobile-topbar');
+    if (topbar) {
+      topbar.classList.remove('is-pop');
+      void topbar.offsetWidth;
+      topbar.classList.add('is-pop');
+      setTimeout(() => topbar.classList.remove('is-pop'), 760);
+    }
+  }
+  function onNavLand() {
+    if (reducedMotion.matches || !navBox) return;
+    navBox.classList.remove('is-landing');
+    void navBox.offsetWidth;
+    navBox.classList.add('is-landing');
+    clearTimeout(landTimer);
+    landTimer = setTimeout(() => navBox.classList.remove('is-landing'), 560);
+    if (window.innerWidth <= 768) return;
+    burstDots.forEach(d => d.remove());
+    burstDots = [];
+    const cx = blob.cx;
+    for (let i = 0; i < 7; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'nav-burst-dot' + (i % 3 === 2 ? ' cream' : '');
+      const size = 4 + (i % 3) * 2;
+      dot.style.width = dot.style.height = size + 'px';
+      dot.style.left = (cx - size / 2) + 'px';
+      dot.style.top = '-30px';
+      navBox.appendChild(dot);
+      burstDots.push(dot);
+      const ang = (-150 + i * 20) * Math.PI / 180;
+      const dist = 28 + (i % 4) * 10;
+      const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist - 10;
+      const anim = dot.animate([
+        { transform: 'translate(0,0) scale(1)', opacity: .9 },
+        { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(.25)', opacity: 0 }
+      ], { duration: 520 + (i % 3) * 80, easing: 'cubic-bezier(.22,1,.36,1)' });
+      anim.onfinish = () => dot.remove();
+    }
+  }
+  function onDrawerLand() {
+    if (reducedMotion.matches || !mobileDrawer) return;
+    mobileDrawer.classList.remove('is-celebrating');
+    void mobileDrawer.offsetWidth;
+    mobileDrawer.classList.add('is-celebrating');
+    clearTimeout(celebrateTimer);
+    celebrateTimer = setTimeout(() =>
+      mobileDrawer.classList.remove('is-celebrating'), 640);
+  }
+  let currentNav = null, navFirstSet = true, fabSwapToken = 0;
+  /* visited sections for this page session: a section counts once it has
+     been current (clicked, dragged to, or scrolled to and settled on);
+     the click lock keeps smooth-scroll pass-throughs unvisited */
+  const visitedNav = new Set();
+  window.__visitedNav = visitedNav;
+  let navLockId = null, navLockUntil = 0; /* click glide: spy waits its turn */
   function setActiveNav(id) {
     if (id === currentNav) return;
+    const prevIdx = spyOrder.indexOf(currentNav);
+    const nextIdx = spyOrder.indexOf(id);
     currentNav = id;
+    visitedNav.add(id);
+    /* no lunge impulse: the bar stays calm, only the notch glides */
     navLinks.forEach(link => {
-      const on = link.getAttribute('data-nav') === id;
+      const linkId = link.getAttribute('data-nav');
+      const on = linkId === id;
       link.classList.toggle('active', on);
+      link.classList.toggle('visited', visitedNav.has(linkId));
       if (on) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     });
+    if (navFabIco && navMeta[id]) {
+      const swap = () => {
+        navFabIco.className = 'fa-solid ' + navMeta[id][1];
+      };
+      if (navFirstSet || reducedMotion.matches || !navFabIco.animate) swap();
+      else {
+        /* icon crossfades mid-glide instead of popping at rest */
+        const token = ++fabSwapToken;
+        const dir = Math.sign(nextIdx - prevIdx) || 1;
+        navFabIco.animate([
+          { opacity: 1, transform: 'translate(0,0) scale(1)' },
+          { opacity: 0, transform: 'translate(' + (-dir * 5) + 'px,3px) scale(.78)' }
+        ], { duration: 100, easing: 'ease-in', fill: 'forwards' });
+        setTimeout(() => {
+          if (token !== fabSwapToken) return;
+          swap();
+          navFabIco.animate([
+            { opacity: 0, transform: 'translate(' + (dir * 5) + 'px,-3px) scale(.78)' },
+            { opacity: 1, transform: 'translate(0,0) scale(1)' }
+          ], { duration: 190, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+        }, 100);
+      }
+    }
     moveNavIndicator();
+    moveDrawerIndicator();
+    if (topbarCurrent && navMeta[id]) {
+      topbarCurrent.innerHTML = '<span class="tc-ico"><i class="fa-solid ' + navMeta[id][1] +
+        '"></i></span>' + navMeta[id][0];
+    }
+    if (navFirstSet) { navFirstSet = false; return; } /* no party on load */
+    celebrateNav(id);
   }
-  window.addEventListener('resize', () => { measureSpy(); moveNavIndicator(); });
-  window.addEventListener('load', () => { measureSpy(); moveNavIndicator(); });
+  window.__moveNavIndicators = () => { moveNavIndicator(); moveDrawerIndicator(); };
+  /* hover/focus preview bubble over the desktop pill */
+  if (navPreview && navBox) {
+    const hidePreview = () => navPreview.classList.remove('is-on');
+    navBox.querySelectorAll('.nav-link').forEach(link => {
+      const show = () => {
+        const id = link.getAttribute('data-nav');
+        if (id === currentNav || !navMeta[id]) { hidePreview(); return; }
+        navPreview.innerHTML = '<i class="fa-solid ' + navMeta[id][1] + ' np-ico"></i>' + navMeta[id][0];
+        navPreview.style.left = (navLinkLeft(link) + link.offsetWidth / 2) + 'px';
+        navPreview.classList.add('is-on');
+      };
+      link.addEventListener('mouseenter', show);
+      link.addEventListener('focus', show);
+      link.addEventListener('mouseleave', hidePreview);
+      link.addEventListener('blur', hidePreview);
+      link.addEventListener('click', hidePreview);
+    });
+  }
+  window.addEventListener('resize', () => { measureSpy(); moveNavIndicator(); moveDrawerIndicator(); });
+  window.addEventListener('load', () => { measureSpy(); moveNavIndicator(); moveDrawerIndicator(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
-    measureSpy(); moveNavIndicator();
+    measureSpy(); moveNavIndicator(); moveDrawerIndicator();
   });
   function updateScrollSpy() {
     const scrollY = window.scrollY || window.pageYOffset;
@@ -276,24 +875,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     if (!spyTops) measureSpy();
-    if (navBox) {
-      const maxScroll = spyDocH - window.innerHeight;
-      const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
-      const q = Math.round(progress * 500) / 500;
-      if (q !== spyProgressShown) {
-        spyProgressShown = q;
-        navBox.style.setProperty('--scroll-progress', q.toFixed(3));
-      }
-    }
-    if (spyLock) return;
-    if (window.innerHeight + scrollY >= spyDocH - 2) {
-      window.__spyCurrent = 'reach-me';
-      setActiveNav('reach-me');
-      return;
-    }
     const line = scrollY + window.innerHeight * 0.32;
     let candidate = 'about';
-    spyOrder.forEach(id => { if (spyTops[id] !== undefined && spyTops[id] <= line) candidate = id; });
+    if (window.innerHeight + scrollY >= spyDocH - 2) candidate = 'reach-me';
+    else spyOrder.forEach(id => { if (spyTops[id] !== undefined && spyTops[id] <= line) candidate = id; });
+    if (navLockId) {
+      if (candidate === navLockId || performance.now() > navLockUntil) navLockId = null;
+      else candidate = navLockId; /* smooth-scroll in flight: one glide */
+    }
     const cur = window.__spyCurrent || 'about';
     if (candidate !== cur) {
       const forward = spyOrder.indexOf(candidate) > spyOrder.indexOf(cur);
@@ -319,16 +908,22 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('scroll', requestSpy, { passive: true });
   window.addEventListener('resize', requestSpy);
   window.addEventListener('load', requestSpy);
-  ['wheel', 'touchmove', 'keydown'].forEach(ev =>
-    window.addEventListener(ev, () => { if (spyLock) { spyLock = false; requestSpy(); } }, { passive: true }));
   navLinks.forEach(link => link.addEventListener('click', () => {
-    spyLock = true;
-    window.__spyCurrent = link.getAttribute('data-nav');
-    setActiveNav(link.getAttribute('data-nav'));
+    const id = link.getAttribute('data-nav');
+    navLockId = id;
+    navLockUntil = performance.now() + 2200;
+    window.__spyCurrent = id;
+    setActiveNav(id);
   }));
+  /* a hand on the scroll cancels the lock: the spy takes over again */
+  ['wheel', 'touchmove'].forEach(ev =>
+    window.addEventListener(ev, () => { navLockId = null; }, { passive: true }));
+  window.addEventListener('keydown', e => {
+    if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End', ' '].includes(e.key))
+      navLockId = null;
+  });
   measureSpy();
   updateScrollSpy();
-  window.__setSpyLock = (v) => { spyLock = !!v; if (!spyLock) requestSpy(); };
   window.__setActiveNav = (id) => { window.__spyCurrent = id; setActiveNav(id); };
 
   /* 6. Semi-3D card tilt lives in the shared pointer-FX loop (section 10)
@@ -487,7 +1082,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const heroStats = document.querySelector('.hero-stats');
     const scenes = Array.from(document.querySelectorAll('.stage-scene'));
     const headings = Array.from(document.querySelectorAll('.section-heading-centered'));
-    const channelList = document.querySelector('.channels-list');
     const magnets = Array.from(document.querySelectorAll('[data-magnetic]')).map(el => ({
       el, max: (parseFloat(el.getAttribute('data-magnetic')) || 4) * 1.5,
       tx: 0, ty: 0, cx: 0, cy: 0, vx: 0, vy: 0, s: 1, vs: 0, active: false
@@ -506,6 +1100,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let pendingSpot = null;
     /* scroll parallax + velocity skew, fed by the same loop */
     let scrollDirty = true, lastScrollY = window.scrollY || 0;
+    let lastScrollAt = 0, lastPointerAtFx = 0;
     let parAvatar = 0, parText = 0, parStats = 0;
     let skew = 0, skewTarget = 0, skewShown = null;
     const clamp1 = (v) => Math.max(-1, Math.min(1, v));
@@ -553,10 +1148,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!fxMeasured) fxMeasure();
       let busy = false;
       const sy = window.scrollY || 0;
+      const nowFx = performance.now();
+      /* While the page is actively scrolling, pointer-chasing effects
+         (magnets, proximity, spotlight) sit out — native scroll owns
+         the frame; only cheap parallax/skew reactions run. */
+      const scrollingFx = nowFx - lastScrollAt < 90;
+      const pointerFreshFx = mouseX > -9000 && nowFx - lastPointerAtFx < 4000;
 
       /* surface spotlight position (1% steps: gradient repaint is
          the expensive part, sub-percent steps are invisible) */
-      if (pendingSpot) {
+      if (pendingSpot && !scrollingFx) {
         setVar(pendingSpot.el, '--lx', Math.round(pendingSpot.x) + '%');
         setVar(pendingSpot.el, '--ly', Math.round(pendingSpot.y) + '%');
         pendingSpot = null;
@@ -565,7 +1166,7 @@ document.addEventListener('DOMContentLoaded', () => {
       /* magnetic pull: nearest target inside an expanded radius leans
          toward the pointer; springs settle, then snap exactly */
       let best = null, bestScore = Infinity;
-      if (mouseX > -9000 && fineHover.matches) {
+      if (pointerFreshFx && !scrollingFx && fineHover.matches) {
         magnets.forEach(m => {
           const r = m.rect;
           if (!r || !r.w) return;
@@ -576,6 +1177,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
       magnets.forEach(m => {
+        if ((!best || best.m !== m) && !m.active && m.cx === 0 && m.cy === 0 && m.s === 1) return;
         if (best && best.m === m) {
           m.tx = clamp1(best.nx) * m.max;
           m.ty = clamp1(best.ny) * m.max * 0.72;
@@ -598,6 +1200,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       /* lead-card tilt + scene parallax on springs */
       tilts.forEach(t => {
+        if (t.tx === 0 && t.ty === 0 && t.cx === 0 && t.cy === 0) return;
         t.vx = (t.vx + (t.tx - t.cx) * 0.07) * 0.82;
         t.vy = (t.vy + (t.ty - t.cy) * 0.07) * 0.82;
         t.cx += t.vx; t.cy += t.vy;
@@ -635,26 +1238,27 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         });
       }
-      skew += (skewTarget - skew) * 0.14;
-      skewTarget *= 0.90;
-      if (Math.abs(skew) < 0.01 && Math.abs(skewTarget) < 0.01) { skew = 0; skewTarget = 0; }
+      skew += (skewTarget - skew) * 0.22;
+      skewTarget *= 0.80;
+      if (Math.abs(skew) < 0.03 && Math.abs(skewTarget) < 0.03) { skew = 0; skewTarget = 0; }
       else busy = true;
-      const skewQ = Math.round(skew * 100) / 100;
-      if (skewQ !== skewShown) {
+      const skewQ = Math.round(skew * 10) / 10;
+      if (skewQ !== skewShown || headings.some(h => h._parDirty)) {
         skewShown = skewQ;
-        document.documentElement.style.setProperty('--vel-skew', skewQ.toFixed(2) + 'deg');
-        headings.forEach(h => setT(h, 'translate3d(0,' +
-          (Math.round((h._par || 0) * 2) / 2).toFixed(1) + 'px,0) skewY(' + skewQ.toFixed(2) + 'deg)'));
-        if (channelList) setT(channelList, skewQ ? 'skewY(' + skewQ.toFixed(2) + 'deg)' : '');
-      } else if (headings.some(h => h._parDirty)) {
         headings.forEach(h => {
           h._parDirty = false;
+          const r = h._rect;
+          if (r && (r.y - sy + r.h < -60 || r.y - sy > window.innerHeight + 60)) return;
           setT(h, 'translate3d(0,' + (Math.round((h._par || 0) * 2) / 2).toFixed(1) +
-            'px,0) skewY(' + skewQ.toFixed(2) + 'deg)');
+            'px,0)' + (skewQ ? ' skewY(' + skewQ.toFixed(1) + 'deg)' : ''));
         });
       }
 
-      /* hero avatar tilt + counter-drift, scroll offsets folded in */
+      /* hero avatar tilt + counter-drift, scroll offsets folded in;
+         skipped entirely once the hero is offscreen */
+      const heroNear = !heroRectDoc ||
+        (sy < heroRectDoc.y + heroRectDoc.h + 80 && sy + window.innerHeight > heroRectDoc.y - 80);
+      if (heroNear) {
       heroVX = (heroVX + (heroTX - heroCX) * 0.06) * 0.84;
       heroVY = (heroVY + (heroTY - heroCY) * 0.06) * 0.84;
       heroCX += heroVX; heroCY += heroVY;
@@ -666,11 +1270,13 @@ document.addEventListener('DOMContentLoaded', () => {
       setT(avatarBox, 'translate3d(' + q1(heroCX * 6) + 'px,' + q1(parAvatar + heroCY * 4) + 'px,0)');
       setT(heroText, 'translate3d(' + q1(heroCX * -5) + 'px,' + q1(parText + heroCY * -3) + 'px,0)');
       setT(heroStats, 'translate3d(' + q1(heroCX * 3) + 'px,' + q1(parStats) + 'px,0)');
+      }
 
       /* proximity lift on numbers near the pointer */
       prox.forEach(pr => {
+        if (pr.k === 0 && (scrollingFx || !pointerFreshFx)) return;
         let target = 0;
-        if (mouseX > -9000 && pr.rect) {
+        if (pointerFreshFx && !scrollingFx && pr.rect) {
           const dx = mouseX - pr.rect.cx;
           const dy = mouseY - (pr.rect.cy - sy);
           if (dx * dx + dy * dy < 390 * 390) {
@@ -700,7 +1306,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return;
-      mouseX = e.clientX; mouseY = e.clientY;
+      mouseX = e.clientX; mouseY = e.clientY; lastPointerAtFx = performance.now();
       fxWake();
     }, { passive: true });
 
@@ -778,8 +1384,9 @@ document.addEventListener('DOMContentLoaded', () => {
        same loop, on touch devices too */
     window.addEventListener('scroll', () => {
       const y = window.scrollY || 0;
-      skewTarget = Math.max(-2, Math.min(2, (y - lastScrollY) * 0.055));
+      skewTarget = Math.max(-0.6, Math.min(0.6, (y - lastScrollY) * 0.02));
       lastScrollY = y;
+      lastScrollAt = performance.now();
       scrollDirty = true;
       fxWake();
     }, { passive: true });
@@ -806,6 +1413,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
 });
+
 /* Mobile top bar + sidebar drawer (<=768px; inert on desktop).
    Theme/sound controls proxy the existing navbar toggles so state,
    persistence, toasts, and tactile audio stay single-sourced. */
@@ -819,7 +1427,6 @@ document.addEventListener('DOMContentLoaded', () => {
   var drawerSoundBtn = document.getElementById('drawerSoundBtn');
   var themeValue = document.getElementById('drawerThemeValue');
   var soundValue = document.getElementById('drawerSoundValue');
-  var soundIcon = document.getElementById('drawerSoundIcon');
   var brand = document.querySelector('.topbar-brand');
   var open = false;
 
@@ -830,7 +1437,6 @@ document.addEventListener('DOMContentLoaded', () => {
     var soundOn = !soundBtn || soundBtn.getAttribute('aria-pressed') !== 'false';
     soundValue.textContent = soundOn ? 'On' : 'Off';
     drawerSoundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
-    soundIcon.className = soundOn ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
   }
   syncControls();
   if ('MutationObserver' in window) {
@@ -852,6 +1458,7 @@ document.addEventListener('DOMContentLoaded', () => {
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     if (open) {
       drawer.classList.add('is-open');
+      if (window.__moveNavIndicators) window.__moveNavIndicators();
       drawer.removeAttribute('aria-hidden');
       drawer.inert = false;
       document.documentElement.classList.add('drawer-lock');
@@ -878,8 +1485,14 @@ document.addEventListener('DOMContentLoaded', () => {
   drawer.addEventListener('click', function (e) {
     if (e.target === drawer || e.target.classList.contains('drawer-links')) setOpen(false, true);
   });
-  drawerThemeBtn.addEventListener('click', function () { if (themeBtn) themeBtn.click(); });
-  drawerSoundBtn.addEventListener('click', function () { if (soundBtn) soundBtn.click(); });
+  drawerThemeBtn.addEventListener('click', function () {
+    if (window.__popToggle) window.__popToggle(drawerThemeBtn);
+    if (themeBtn) themeBtn.click();
+  });
+  drawerSoundBtn.addEventListener('click', function () {
+    if (window.__popToggle) window.__popToggle(drawerSoundBtn);
+    if (soundBtn) soundBtn.click();
+  });
 
   document.addEventListener('keydown', function (e) {
     if (!open) return;
@@ -896,8 +1509,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (open && window.innerWidth > 768) setOpen(false, false);
   });
 })();
+
 /* Alive layer v2 — ambient dust, weight-wave name, physics chips,
-   cursor preview, word-fill, velocity marquee, inertial scroll.
+   cursor preview, word-fill, velocity marquee. Scroll stays native.
    One rAF drives everything here; it idles down when nothing is
    visible/moving. Reduced-motion: none of it runs, page stays whole. */
 (function () {
@@ -987,7 +1601,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---------- shared state ---------- */
   var mouseX = -9999, mouseY = -9999, lastPointerAt = 0;
-  var heroVisible = true, stackVisible = false, marqueeVisible = true;
+  var heroVisible = true, stackVisible = false, marqueeVisible = true, projectsVisible = false;
+  var lean = 0, heroP = -1, leadCards = Array.from(document.querySelectorAll('.project-card--lead'));
+  var heroCardEl = document.querySelector('.hero-card');
+  var heroAmbientEl = document.querySelector('.hero-ambient');
   var scrollVel = 0, lastScrollY = window.scrollY || 0;
   /* Rust/WASM core (assets/iciclee_physics.wasm): chip physics + dust.
      Loaded async; until it lands (or if it fails) the optimized JS
@@ -1050,64 +1667,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
   observe(aboutCard, function (v) { aboutVisible = v; });
+  observe(document.getElementById('projects'), function (v) { projectsVisible = v; });
 
-  /* ---------- inertial scroll (desktop wheel only; touch native) ---------- */
-  var smooth = { on: false, target: 0, current: 0, animating: false, anchor: false };
-  function maxScroll() {
-    return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-  }
-  function smoothEnabled() {
-    return fine.matches && window.innerWidth > 768 &&
-      !document.body.classList.contains('drawer-lock');
-  }
-  window.addEventListener('wheel', function (e) {
-    if (!smoothEnabled() || e.ctrlKey || e.metaKey) return;
-    var dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? window.innerHeight : 1);
-    if (!dy) return;
-    e.preventDefault();
-    if (!smooth.animating) { smooth.current = window.scrollY; smooth.target = window.scrollY; }
-    smooth.anchor = false;
-    smooth.target = clamp(smooth.target + dy, 0, maxScroll());
-    smooth.animating = true;
-    wake();
-  }, { passive: false });
-  /* keyboard / scrollbar / touch scrolling resyncs the target */
+  /* ---------- native scroll only ----------
+     No wheel hijack, no per-frame scrollTo: the trackpad's own
+     momentum drives the page and anchors use CSS smooth scrolling.
+     Alive effects merely react to the resulting scroll velocity. */
+  var scrollEndTimer = null;
   window.addEventListener('scroll', function () {
     var y = window.scrollY || 0;
     scrollVel = scrollVel * 0.7 + (y - lastScrollY) * 0.3;
     lastScrollY = y;
-    if (!smooth.animating) { smooth.current = y; smooth.target = y; }
+    if (!document.body.classList.contains('is-scrolling')) {
+      document.body.classList.add('is-scrolling');
+    }
+    document.body.classList.toggle('scrolled', y > 48);
+    clearTimeout(scrollEndTimer);
+    scrollEndTimer = setTimeout(function () {
+      document.body.classList.remove('is-scrolling');
+      wake();
+    }, 140);
     wake();
   }, { passive: true });
-  /* animated anchors; latest click wins, spy locked until arrival */
-  document.querySelectorAll('a[href^="#"]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      var id = a.getAttribute('href').slice(1);
-      var el = id && document.getElementById(id);
-      if (!el) return;
-      var nav = a.getAttribute('data-nav');
-      if (nav && window.__setActiveNav) window.__setActiveNav(nav);
-      if (!smoothEnabled()) return; /* mobile/reduced: native smooth CSS */
-      e.preventDefault();
-      var pad = window.innerWidth <= 768 ? 72 : 24;
-      var top = el.getBoundingClientRect().top + window.scrollY - (id === 'hero' ? 0 : pad);
-      if (!smooth.animating) { smooth.current = window.scrollY; }
-      smooth.target = clamp(top, 0, maxScroll());
-      smooth.animating = true;
-      smooth.anchor = true;
-      if (window.__setSpyLock) window.__setSpyLock(true);
-      try { history.pushState(null, '', '#' + id); } catch (err) {}
-      wake();
-    });
-  });
-  ['touchmove', 'keydown'].forEach(function (ev) {
-    window.addEventListener(ev, function () {
-      if (smooth.animating) {
-        smooth.animating = false; smooth.anchor = false;
-        if (window.__setSpyLock) window.__setSpyLock(false);
-      }
-    }, { passive: true });
-  });
 
   /* ---------- dust (Rust/WASM step, JS fallback, 30fps draw) ----------
      Motes are soft dots: canvas runs at DPR 1 and redraws at 30fps,
@@ -1316,7 +1897,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   function stepPreview(dt) {
-    if (!preview) return false;
+    if (!preview || (!pv.on && pv.o < 0.02)) return false;
     var tx = clamp(mouseX + 28, 12, window.innerWidth - 244);
     var ty = clamp(mouseY - 78, 12, window.innerHeight - 196);
     /* spring with lag: the panel chases, tilts with its own velocity */
@@ -1348,7 +1929,7 @@ document.addEventListener('DOMContentLoaded', () => {
   var wells = [];
   var chipsMode = 'grid'; /* grid | physics | tidying */
   var chipsDroppedOnce = false;
-  var chipsAsleep = false, chipsIdleFrames = 0;
+  var chipsAsleep = false, chipsIdleFrames = 0, chipAcc = 0;
   document.querySelectorAll('.stack-card').forEach(function (card) {
     var list = card.querySelector('.tech-tags-list');
     if (!list) return;
@@ -1483,6 +2064,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function maybeDropChips() {
     if (!(stackVisible && !chipsDroppedOnce && chipsAllowed() &&
           window.innerHeight <= 1500)) return;
+    if (Math.abs(scrollVel) > 6 || document.body.classList.contains('is-scrolling')) {
+      setTimeout(maybeDropChips, 220);
+      return;
+    }
     /* give the wasm core a brief head start so the first drop is
        already Rust; JS fallback takes over if it is slow or absent */
     if (!wasmReady && !wasmFailed && performance.now() - wasmLoadStart < 700) {
@@ -1710,48 +2295,82 @@ document.addEventListener('DOMContentLoaded', () => {
   function tick(now, dt) {
     var busy = false;
 
-    /* inertial scroll: lerp ~0.1 per frame at 60fps, frame-rate safe */
-    if (smooth.animating) {
-      var k = 1 - Math.pow(1 - 0.10, dt * 60);
-      smooth.current = lerp(smooth.current, smooth.target, k);
-      if (Math.abs(smooth.target - smooth.current) < 0.45) {
-        smooth.current = smooth.target;
-        smooth.animating = false;
-        if (smooth.anchor) {
-          smooth.anchor = false;
-          if (window.__setSpyLock) window.__setSpyLock(false);
-        }
-      } else busy = true;
-      window.scrollTo(0, smooth.current);
-    }
     scrollVel *= Math.pow(0.02, dt); /* decays fast when still */
+    var fastScroll = Math.abs(scrollVel) > 26;
+
+    /* headings/marquee lean with smoothed scroll velocity */
+    if (Math.abs(scrollVel) < 0.05) scrollVel = 0;
+    var leanTarget = clamp(scrollVel * 0.04, -1.3, 1.3);
+    lean = lerp(lean, leanTarget, 1 - Math.pow(0.001, dt));
+    if (Math.abs(lean) > 0.008 || Math.abs(leanTarget) > 0.02) {
+      document.body.style.setProperty('--lean', lean.toFixed(3) + 'deg');
+      busy = true;
+    } else if (lean !== 0) {
+      lean = 0;
+      document.body.style.setProperty('--lean', '0deg');
+    }
+    /* hero leaves slower than the page: card drifts up + dims,
+       ambient mesh lags behind (parallax), transform/opacity only */
+    if (heroVisible && heroCardEl) {
+      var hp = clamp((window.scrollY || 0) / 540, 0, 1);
+      if (Math.abs(hp - heroP) > 0.002) {
+        heroP = hp;
+        heroCardEl.style.transform = hp > 0.001
+          ? 'translateY(' + (-26 * hp).toFixed(1) + 'px) scale(' + (1 - 0.02 * hp).toFixed(4) + ')' : '';
+        heroCardEl.style.opacity = hp > 0.001 ? (1 - 0.28 * hp).toFixed(3) : '';
+        if (heroAmbientEl) heroAmbientEl.style.transform =
+          hp > 0.001 ? 'translateY(' + (64 * hp).toFixed(1) + 'px)' : '';
+      }
+    }
+    /* lead-card scenes parallax inside their stage while scrolling
+       past: two rect reads, only while Projects is on screen */
+    if (projectsVisible && (Math.abs(scrollVel) > 0.15 || Math.abs(lean) > 0.05)) {
+      var vh2 = window.innerHeight;
+      leadCards.forEach(function (card) {
+        var r = card.getBoundingClientRect();
+        var off = clamp((r.top + r.height / 2 - vh2 / 2) / vh2, -1, 1);
+        card.style.setProperty('--sy', (off * -15).toFixed(1) + 'px');
+      });
+      busy = true;
+    }
 
     if (heroVisible) {
-      dustAcc += dt;
-      if (dustAcc >= 1 / 30) {
-        drawDust(Math.min(dustAcc, 0.05), now);
-        dustAcc = 0;
+      /* dust + weight-wave pause while the page flies past; they
+         resume on their own as velocity decays */
+      if (!fastScroll) {
+        dustAcc += dt;
+        if (dustAcc >= 1 / 30) {
+          drawDust(Math.min(dustAcc, 0.05), now);
+          dustAcc = 0;
+        }
+        if (Math.abs(scrollVel) < 3) stepName(now, dt);
       }
-      stepName(now, dt);
       busy = true; /* ambient dust is the idle heartbeat */
     }
     if (aboutVisible) updateWords();
 
     if (marqueeAnim && marqueeVisible) {
-      var rate = 1 + Math.min(5, Math.abs(scrollVel) * 0.09);
+      var rate = 1 + clamp(scrollVel * 0.09, -4.5, 5);
       if (Math.abs(rate - marqueeRate) > 0.06) {
         marqueeRate = rate;
         marqueeAnim.playbackRate = rate;
       }
-      if (rate > 1.06) busy = true; /* keep easing the rate back down */
+      if (Math.abs(rate - 1) > 0.06) busy = true; /* keep easing the rate back */
     }
     if (stepPreview(dt)) busy = true;
     if (chipsMode === 'physics' && !chipsAsleep && (stackVisible || dragBody)) {
-      if (stepPhysics(dt)) {
-        busy = true;
-        chipsIdleFrames = 0;
-      } else if (++chipsIdleFrames > 18) {
-        chipsAsleep = true; /* pile settled: stop stepping entirely */
+      chipAcc += dt;
+      if (chipAcc >= 1 / 30) {
+        var chipDt = Math.min(chipAcc, 0.05);
+        chipAcc = 0;
+        if (stepPhysics(chipDt)) {
+          busy = true;
+          chipsIdleFrames = 0;
+        } else if (++chipsIdleFrames > 10) {
+          chipsAsleep = true; /* pile settled: stop stepping entirely */
+        } else {
+          busy = true;
+        }
       } else {
         busy = true;
       }
@@ -1779,7 +2398,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         chipsAsleep = false; chipsIdleFrames = 0;
       }
-      smooth.target = clamp(smooth.target, 0, maxScroll());
       wake();
     }, 140);
   });
