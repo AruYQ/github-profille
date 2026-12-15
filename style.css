@@ -2213,3 +2213,82 @@ html.no-property .avatar-well{transition:scale .35s cubic-bezier(.22,1,.36,1),tr
   .section-title,.marquee,.stage-scene{transform:none!important}
   body.scrolled .nav-container{transform:none}
 }
+
+/* ---- perf pass 2 (Windows/Samsung heaviness, navbar first): same
+   notch look, far less repaint. The SVG bar loses its drop-shadow
+   filter (which re-rasterised the whole bar every glide frame) for a
+   static gradient shadow rasterised once behind it; the mobile top
+   bar is dense fake-glass with no backdrop blur while scrolling
+   (drawer keeps blur only while open); card/avatar shadows are static
+   so tilt moves transform layers only; theme crossfade touches large
+   surfaces only, never every element; hero idle loops pause under
+   body.is-idle (JS stamps activity and wakes them). ---- */
+.nav-shape{filter:none}
+.nav-shadow{position:absolute;left:16px;right:16px;bottom:-13px;height:30px;
+  border-radius:50%;pointer-events:none;z-index:0;
+  background:radial-gradient(50% 50% at 50% 50%,rgb(var(--shadow-rgb)/.40),transparent 70%)}
+.project-tilt{box-shadow:0 20px 38px rgb(var(--shadow-rgb)/.42),
+  0 6px 16px rgb(var(--shadow-rgb)/.28)}
+.project-panel{transition:background-color .45s ease,transform .55s cubic-bezier(.22,1.2,.36,1)}
+@media (hover:hover){
+  .project-card:hover .project-panel,.project-card:focus-within .project-panel{
+    box-shadow:0 18px 36px rgb(var(--shadow-rgb)/.34),0 4px 12px rgb(var(--shadow-rgb)/.2),
+      var(--inset-hi),var(--inset-lo)}
+}
+.avatar-well{box-shadow:0 20px 34px rgb(var(--shadow-rgb,0 0 0)/.48),var(--inset)}
+body.is-idle .hero-mesh,body.is-idle .avatar-disc,
+body.is-idle .hero-title .name-letter,body.is-idle .scroll-hint-icon,
+body.is-idle .typing-caret{animation-play-state:paused}
+@media (max-width:768px){
+  .mobile-topbar{
+    background:linear-gradient(180deg,var(--sheen-top),var(--sheen-fade) 70%),var(--surface);
+    -webkit-backdrop-filter:none;backdrop-filter:none;transform:none}
+  .mobile-drawer{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .mobile-drawer.is-open{
+    -webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%)}
+}
+/* theme crossfade, large surfaces only (text inherits body's colour) */
+html.theme-anim,html.theme-anim body,
+html.theme-anim .skeuo-card,html.theme-anim .channel-row,
+html.theme-anim .project-tilt,html.theme-anim .project-panel,
+html.theme-anim .project-stage,html.theme-anim .mobile-topbar,
+html.theme-anim .mobile-drawer,html.theme-anim .nav-controls,
+html.theme-anim .bottom-nav .nav-ico,html.theme-anim .mobile-drawer .nav-ico,
+html.theme-anim .drawer-control,html.theme-anim .skeuo-toast,
+html.theme-anim .nav-shape path,html.theme-anim .nav-shape stop,
+html.theme-anim .github-box,html.theme-anim .discord-box,
+html.theme-anim .insta-box,html.theme-anim .steam-box,
+html.theme-anim .stack-icon-box,html.theme-anim .row-icon-box,
+html.theme-anim .avatar-well,html.theme-anim .meta-pill,
+html.theme-anim .topbar-current,html.theme-anim .drawer-ind-fill{
+  transition:background-color .48s var(--ease-out),color .48s var(--ease-out),
+    fill .48s var(--ease-out),stop-color .48s var(--ease-out),
+    border-color .48s var(--ease-out)!important}
+html.theme-anim .toggle-icons i{
+  transition:opacity .3s ease,transform .5s var(--ease-spring)!important}
+html.theme-anim .bottom-nav .skeuo-icon-btn,
+html.theme-anim .drawer-control{
+  transition:transform .5s var(--ease-spring),background-color .48s var(--ease-out),
+    color .48s var(--ease-out),box-shadow .3s ease!important}
+@media (prefers-reduced-motion:reduce){
+  html.theme-anim,html.theme-anim body,
+  html.theme-anim .skeuo-card,html.theme-anim .channel-row,
+  html.theme-anim .project-tilt,html.theme-anim .project-panel,
+  html.theme-anim .project-stage,html.theme-anim .mobile-topbar,
+  html.theme-anim .mobile-drawer,html.theme-anim .nav-controls,
+  html.theme-anim .bottom-nav .nav-ico,html.theme-anim .mobile-drawer .nav-ico,
+  html.theme-anim .drawer-control,html.theme-anim .skeuo-toast,
+  html.theme-anim .nav-shape path,html.theme-anim .nav-shape stop,
+  html.theme-anim .github-box,html.theme-anim .discord-box,
+  html.theme-anim .insta-box,html.theme-anim .steam-box,
+  html.theme-anim .stack-icon-box,html.theme-anim .row-icon-box,
+  html.theme-anim .avatar-well,html.theme-anim .meta-pill,
+  html.theme-anim .topbar-current,html.theme-anim .drawer-ind-fill{
+    transition:background-color .28s ease,color .28s ease,fill .28s ease,
+      stop-color .28s ease,border-color .28s ease!important}
+  html.theme-anim .toggle-icons i{transition:opacity .2s ease,transform .28s ease!important}
+  html.theme-anim .bottom-nav .skeuo-icon-btn,html.theme-anim .drawer-control{
+    transition:transform .22s ease,background-color .28s ease,color .28s ease,
+      box-shadow .25s ease!important}
+}
+

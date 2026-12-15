@@ -23,6 +23,30 @@ window.__dustLoop = (function () {
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) schedule();
   });
+  /* THE scroll listener: records position/velocity once and wakes the
+     shared loop; every effect reads window.__scrollState in its tick
+     instead of registering its own listener. Native scroll untouched. */
+  var scrollState = window.__scrollState = {
+    y: window.scrollY || 0, dy: 0, vel: 0, seq: 0, at: 0 };
+  var scrollEndTimer = null;
+  window.addEventListener('scroll', function () {
+    var y = window.scrollY || 0;
+    scrollState.dy = y - scrollState.y;
+    scrollState.y = y;
+    scrollState.vel = scrollState.vel * 0.7 + scrollState.dy * 0.3;
+    scrollState.seq++;
+    scrollState.at = performance.now();
+    if (!document.body.classList.contains('is-scrolling')) {
+      document.body.classList.add('is-scrolling');
+    }
+    document.body.classList.toggle('scrolled', y > 48);
+    clearTimeout(scrollEndTimer);
+    scrollEndTimer = setTimeout(function () {
+      document.body.classList.remove('is-scrolling');
+      schedule();
+    }, 140);
+    schedule();
+  }, { passive: true });
   return {
     add: function (fn) { tasks.push(fn); schedule(); },
     wake: schedule
@@ -323,7 +347,11 @@ document.addEventListener('DOMContentLoaded', () => {
      its path (liquid), settling deepens the dip as it lands. The SVG
      path is only rewritten when the geometry actually changes. */
   const navShapePaths = navBox ? Array.from(navBox.querySelectorAll('.nav-shape path')) : [];
-  let lastNotchKey = '';
+  let lastNotchKey = '', navW = 0, navH = 0, lastFabT = '';
+  function measureNav() {
+    if (!navBox) return;
+    navW = navBox.offsetWidth; navH = navBox.offsetHeight;
+  }
   function notchPath(W, H, cx, nw, d) {
     const r = Math.min(30, H / 2);
     const f = v => v.toFixed(1);
@@ -350,10 +378,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const sy = 1 - flow * .052 - blob.press * .1;
     const rot = Math.tanh(blob.vx / 900) * 3.5;
     const lift = flow * 5; /* the circle rises out of the dip mid-flight */
-    navIndicator.style.transform = 'translate3d(' + (cx - 29).toFixed(2) + 'px,' +
+    const fabT = 'translate3d(' + (cx - 29).toFixed(2) + 'px,' +
       (-27 - lift).toFixed(2) + 'px,0) scale(' + sx.toFixed(4) + ',' +
       sy.toFixed(4) + ') rotate(' + rot.toFixed(2) + 'deg)';
-    const W = navBox.offsetWidth, H = navBox.offsetHeight;
+    if (fabT !== lastFabT) { lastFabT = fabT; navIndicator.style.transform = fabT; }
+    if (!navW || !navH) measureNav();
+    const W = navW, H = navH;
     if (!W || !H || !navShapePaths.length) return;
     const nw = 54 + flow * 8;
     const d = 25 - flow * 5 + blob.press * 2;
@@ -367,20 +397,24 @@ document.addEventListener('DOMContentLoaded', () => {
       if (svg) svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     }
   }
+  let lastDrawerKey = '';
   function renderDrawerBlob() {
     const el = document.getElementById('drawerIndicator');
     if (!el) return;
     const h = Math.max(24, drawerBlob.h);
     const vel = drawerBlob.vy;
     const speed = Math.tanh(drawerBlob.speedSm / 650);
+    const rLead = Math.round(18 + 7 * speed), rTrail = Math.round(18 - 7 * speed);
+    const key = (drawerBlob.cy).toFixed(1) + '|' + h.toFixed(1) + '|' +
+      rLead + '|' + (vel >= 0 ? 1 : 0);
+    if (key === lastDrawerKey) return;
+    lastDrawerKey = key;
     el.style.transform = 'translate3d(0,' + (drawerBlob.cy - 29).toFixed(2) + 'px,0) scaleY(' +
       (h / 58).toFixed(4) + ')';
-    const rLead = 18 + 7 * speed, rTrail = 18 - 7 * speed;
     el.style.borderRadius = vel >= 0
       ? rTrail + 'px ' + rTrail + 'px ' + rLead + 'px ' + rLead + 'px'
       : rLead + 'px ' + rLead + 'px ' + rTrail + 'px ' + rTrail + 'px';
-    el.style.setProperty('--blob-hy', (50 + clampN(vel * .03, -34, 34)).toFixed(1) + '%');
-    const drop = el.querySelector('.drawer-blob-drop');
+    const drop = el._drop || (el._drop = el.querySelector('.drawer-blob-drop'));
     if (drop) {
       const stretch = clampN((h - drawerBlob.baseH) / 70, 0, 1);
       const sy = h / 58;
@@ -392,31 +426,32 @@ document.addEventListener('DOMContentLoaded', () => {
         (0.35 + stretch * .8).toFixed(3) + ',' + ((0.35 + stretch * .8) / sy).toFixed(3) + ')';
     }
   }
+  let lastNavBodyT = '';
   function renderNavBody() {
     if (!navBox) return;
-    const base = 1 - .03 * navBody.condensed;
-    const sx = base * (1 - navBody.s * .65);
-    const sy = base * (1 + navBody.s);
-    const rot = clampN(navBody.vx * .0035 + navBody.x * .012, -1.8, 1.8);
-    const skew = clampN(navBody.vx * .005, -3, 3);
-    navBox.style.transform = 'translate3d(' + navBody.x.toFixed(2) + 'px,' +
-      (navBody.y - navBody.lift * 5 - navBody.condensed * 2).toFixed(2) + 'px,0) scale(' +
-      sx.toFixed(4) + ',' + sy.toFixed(4) + ') skewX(' + skew.toFixed(2) +
-      'deg) rotate(' + rot.toFixed(2) + 'deg)';
-    navBox.style.setProperty('--nav-gloss-x', navBody.gloss.toFixed(1) + '%');
-    const shell = navBox.parentElement;
-    if (shell) {
-      const out = 2 + clampN(Math.abs(navBody.vx) * .022, 0, 11) +
-        clampN(Math.abs(navBody.s) * 80, 0, 6) - navBody.press * 3;
-      shell.style.setProperty('--drop-out', out.toFixed(1) + 'px');
-      shell.style.setProperty('--drop-sy', (1 + navBody.s * 1.5).toFixed(3));
-    }
-    /* mobile top bar shares the stretch through these vars */
-    document.body.style.setProperty('--liquid-sx', (1 - navBody.s * .5).toFixed(4));
-    document.body.style.setProperty('--liquid-sy', (1 + navBody.s * .8).toFixed(4));
+    /* translate only: no scale/skew/rotate, so the static shadow and
+       bar surface never re-raster while scrolling; one quantized
+       write, skipped entirely when unchanged */
+    const t = 'translate3d(' + navBody.x.toFixed(2) + 'px,' +
+      (navBody.y - navBody.lift * 5 - navBody.condensed * 2 +
+        navBody.press * 1.5).toFixed(2) + 'px,0)';
+    if (t !== lastNavBodyT) { lastNavBodyT = t; navBox.style.transform = t; }
   }
+  let navScrollSeq = -1;
   function liquidTick(now, dt) {
     let busy = false;
+    /* scroll reaction from the one shared listener: condensed state +
+       inertia velocity, read once per frame, never per event */
+    const ss = window.__scrollState;
+    if (ss && ss.seq !== navScrollSeq) {
+      const first = navScrollSeq < 0;
+      navScrollSeq = ss.seq;
+      navBody.condensedTarget = ss.y > 48 ? 1 : 0;
+      if (first) navBody.condensed = navBody.condensedTarget;
+      else if (!liquidReduced()) {
+        navBody.scrollVel = clampN(navBody.scrollVel * .55 + ss.dy * .9, -90, 90);
+      }
+    }
     const ease = rate => 1 - Math.exp(-dt * rate);
     /* hover surface-tension only at rest; it never fights a glide */
     if (blob.hoverLink && blob.hoverLink.classList.contains('active')) blob.hoverTarget = 0;
@@ -452,24 +487,28 @@ document.addEventListener('DOMContentLoaded', () => {
       if (blob.peak > 140 && typeof onNavLand === 'function') onNavLand();
       blob.peak = 0;
     }
-    /* drawer indicator: same spring language, vertical */
+    /* drawer indicator: same spring language, vertical — but only
+       while the drawer is open; a closed drawer renders nothing */
+    const drawerOpen = !!(mobileDrawer && mobileDrawer.classList.contains('is-open'));
     const tCy = (drawerBlob.tT + drawerBlob.tB) / 2, tH = drawerBlob.tB - drawerBlob.tT;
-    [drawerBlob.cy, drawerBlob.vy] = springExact(drawerBlob.cy, drawerBlob.vy, tCy,
-      calmNav ? 17 : 12, calmNav ? 1 : .94, dt);
-    [drawerBlob.h, drawerBlob.vh] = springExact(drawerBlob.h, drawerBlob.vh, tH,
-      calmNav ? 15 : 10.5, calmNav ? 1 : .95, dt);
-    drawerBlob.T = drawerBlob.cy - drawerBlob.h / 2;
-    drawerBlob.B = drawerBlob.cy + drawerBlob.h / 2;
-    drawerBlob.speedSm += (Math.abs(drawerBlob.vy) - drawerBlob.speedSm) * ease(11);
-    if (Math.abs(tCy - drawerBlob.cy) > 6) {
-      drawerBlob.travelling = true;
-      drawerBlob.peak = Math.max(drawerBlob.peak, drawerBlob.speedSm);
-    }
-    if (drawerBlob.travelling && Math.abs(tCy - drawerBlob.cy) < 1.4 &&
-        Math.abs(drawerBlob.vy) < 70) {
-      drawerBlob.travelling = false;
-      if (drawerBlob.peak > 120 && typeof onDrawerLand === 'function') onDrawerLand();
-      drawerBlob.peak = 0;
+    if (drawerOpen) {
+      [drawerBlob.cy, drawerBlob.vy] = springExact(drawerBlob.cy, drawerBlob.vy, tCy,
+        calmNav ? 17 : 12, calmNav ? 1 : .94, dt);
+      [drawerBlob.h, drawerBlob.vh] = springExact(drawerBlob.h, drawerBlob.vh, tH,
+        calmNav ? 15 : 10.5, calmNav ? 1 : .95, dt);
+      drawerBlob.T = drawerBlob.cy - drawerBlob.h / 2;
+      drawerBlob.B = drawerBlob.cy + drawerBlob.h / 2;
+      drawerBlob.speedSm += (Math.abs(drawerBlob.vy) - drawerBlob.speedSm) * ease(11);
+      if (Math.abs(tCy - drawerBlob.cy) > 6) {
+        drawerBlob.travelling = true;
+        drawerBlob.peak = Math.max(drawerBlob.peak, drawerBlob.speedSm);
+      }
+      if (drawerBlob.travelling && Math.abs(tCy - drawerBlob.cy) < 1.4 &&
+          Math.abs(drawerBlob.vy) < 70) {
+        drawerBlob.travelling = false;
+        if (drawerBlob.peak > 120 && typeof onDrawerLand === 'function') onDrawerLand();
+        drawerBlob.peak = 0;
+      }
     }
     /* navbar body: calm, well-damped; it never lunges against the glide */
     const lagY = navBody.dragging ? 0 : clampN(navBody.scrollVel * .03, -3, 3);
@@ -479,36 +518,26 @@ document.addEventListener('DOMContentLoaded', () => {
     [navBody.y, navBody.vy] = springExact(navBody.y, navBody.vy, ty, 10, .92, dt);
     navBody.lift += (navBody.liftTarget - navBody.lift) * ease(8);
     navBody.press += (navBody.pressTarget - navBody.press) * ease(12);
-    navBody.gloss += (navBody.glossTarget - navBody.gloss) * ease(7);
     navBody.condensed += (navBody.condensedTarget - navBody.condensed) * ease(6);
-    const sTarget = navBody.press * -.052 +
-      clampN(Math.abs(navBody.scrollVel) * .0011, 0, .042) +
-      navBody.lift * .011 +
-      (navBody.dragging ? clampN(Math.hypot(navBody.vx, navBody.vy) * .00004, 0, .03) : 0);
-    [navBody.s, navBody.vs] = springExact(navBody.s, navBody.vs, sTarget, 11.5, .85, dt);
-    navBody.s = clampN(navBody.s, -.085, .085);
     navBody.scrollVel *= Math.pow(0.015, dt);
     if (Math.abs(navBody.scrollVel) < .4) navBody.scrollVel = 0;
     renderBlob();
-    renderDrawerBlob();
+    if (drawerOpen) renderDrawerBlob();
     renderNavBody();
     const settled = Math.abs(blob.effCx - blob.cx) < .12 &&
       Math.abs(blob.effW - blob.w) < .12 &&
       Math.abs(blob.vx) < 5 && Math.abs(blob.vw) < 5 && blob.speedSm < 18 &&
       Math.abs(blob.press - blob.pressTarget) < .01 && Math.abs(blob.pressV) < .05 &&
       Math.abs(blob.hoverAmt - blob.hoverTarget) < .01 && !blob.dragging;
-    const dSettled = Math.abs(tCy - drawerBlob.cy) < .12 &&
+    const dSettled = !drawerOpen || (Math.abs(tCy - drawerBlob.cy) < .12 &&
       Math.abs(tH - drawerBlob.h) < .12 &&
       Math.abs(drawerBlob.vy) < 5 && Math.abs(drawerBlob.vh) < 5 &&
-      drawerBlob.speedSm < 18;
-    const sRest = navBody.pressTarget * -.052 + navBody.liftTarget * .011;
+      drawerBlob.speedSm < 18);
     const bSettled = !navBody.dragging && navBody.scrollVel === 0 &&
       Math.abs(navBody.x) < .12 && Math.abs(navBody.y) < .12 &&
       Math.abs(navBody.vx) < 5 && Math.abs(navBody.vy) < 5 &&
-      Math.abs(navBody.s - sRest) < .0012 && Math.abs(navBody.vs) < .01 &&
       Math.abs(navBody.lift - navBody.liftTarget) < .01 &&
       Math.abs(navBody.press - navBody.pressTarget) < .01 &&
-      Math.abs(navBody.gloss - navBody.glossTarget) < .4 &&
       Math.abs(navBody.condensed - navBody.condensedTarget) < .01;
     if (!settled || !dSettled || !bSettled) busy = true;
     else {
@@ -519,11 +548,9 @@ document.addEventListener('DOMContentLoaded', () => {
       drawerBlob.T = drawerBlob.cy - drawerBlob.h / 2;
       drawerBlob.B = drawerBlob.cy + drawerBlob.h / 2;
       navBody.x = navBody.y = navBody.vx = navBody.vy = 0;
-      navBody.s = sRest; navBody.vs = 0;
       navBody.lift = navBody.liftTarget; navBody.press = navBody.pressTarget;
-      navBody.gloss = navBody.glossTarget;
       navBody.condensed = navBody.condensedTarget;
-      renderBlob(); renderDrawerBlob(); renderNavBody();
+      renderBlob(); if (drawerOpen) renderDrawerBlob(); renderNavBody();
     }
     return busy;
   }
@@ -537,6 +564,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return x;
   }
   function moveNavIndicator() {
+    measureNav();
     if (!navIndicator) return;
     const box = navIndicator.parentElement;
     const active = box.querySelector('.nav-link.active');
@@ -612,7 +640,7 @@ document.addEventListener('DOMContentLoaded', () => {
       navBody.liftTarget = liquidReduced() ? .35 : 1; liquidWake();
     });
     navBox.addEventListener('pointerleave', () => {
-      navBody.liftTarget = 0; navBody.glossTarget = 30; liquidWake();
+      navBody.liftTarget = 0; liquidWake();
     });
     navBox.addEventListener('focusin', () => {
       navBody.liftTarget = liquidReduced() ? .35 : 1; liquidWake();
@@ -622,10 +650,10 @@ document.addEventListener('DOMContentLoaded', () => {
         navBody.liftTarget = 0; liquidWake();
       }
     });
-    let dragStart = null;
+    let dragStart = null, navRect = null, dragCenters = null;
     const toLocalX = clientX => {
-      const r = navBox.getBoundingClientRect();
-      return (clientX - r.left) * (navBox.offsetWidth / Math.max(1, r.width));
+      const r = navRect || (navRect = navBox.getBoundingClientRect());
+      return (clientX - r.left) * ((navW || navBox.offsetWidth) / Math.max(1, r.width));
     };
     const beginGrab = e => {
       navBody.dragging = true;
@@ -639,20 +667,15 @@ document.addEventListener('DOMContentLoaded', () => {
       navBody.pressTarget = 1;
       if (onLink) blob.pressTarget = 1;
       if (onControl) { liquidWake(); return; } /* toggles stay toggles */
+      navRect = navBox.getBoundingClientRect(); /* cached for the drag */
+      dragCenters = deckLinks.map(l => navLinkLeft(l) + l.offsetWidth / 2);
       dragStart = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId,
         mode: onLink ? 'link' : 'body', moved: false,
         maxX: clampN((window.innerWidth - navBox.offsetWidth) / 2 - 20, 16, 52) };
       liquidWake();
     });
     navBox.addEventListener('pointermove', e => {
-      if (!dragStart) { /* gloss drift only */
-        const r = navBox.getBoundingClientRect();
-        if (r.width) {
-          navBody.glossTarget = clampN((e.clientX - r.left) / r.width * 100, 8, 92);
-          liquidWake();
-        }
-        return;
-      }
+      if (!dragStart) return; /* no gloss chase, no rect reads on hover */
       if (e.pointerId !== dragStart.id) return;
       const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
       if (!navBody.dragging) {
@@ -669,7 +692,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (blob.dragging) {
         const now = performance.now();
         const cx = toLocalX(e.clientX);
-        const centers = deckLinks.map(l => navLinkLeft(l) + l.offsetWidth / 2);
+        const centers = dragCenters;
         blob.dragCX = clampN(cx, centers[0], centers[centers.length - 1]);
         blob.dragVel = (blob.dragCX - (dragStart.cx !== undefined ? dragStart.cx : blob.dragCX)) /
           Math.max(1, now - dragStart.t) * 1000;
@@ -709,23 +732,9 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('pointerup', () => {
       blob.pressTarget = 0; navBody.pressTarget = 0; liquidWake();
     });
-    /* scroll inertia: the droplet stretches tall and lags, then
-       squash-settles when the page stops. Native scroll untouched. */
-    let lastScrollY = window.scrollY || 0;
-    navBody.condensed = navBody.condensedTarget = lastScrollY > 48 ? 1 : 0;
+    /* scroll inertia arrives via __scrollState in liquidTick:
+       a small translateY lag, then it settles. Native scroll untouched. */
     renderNavBody();
-    window.addEventListener('scroll', () => {
-      const y = window.scrollY || 0;
-      const dy = y - lastScrollY;
-      lastScrollY = y;
-      const condensed = y > 48 ? 1 : 0;
-      if (condensed !== navBody.condensedTarget) {
-        navBody.condensedTarget = condensed; liquidWake();
-      }
-      if (liquidReduced()) return; /* no scroll-inertia stretch in calm */
-      navBody.scrollVel = clampN(navBody.scrollVel * .55 + dy * .9, -90, 90);
-      if (Math.abs(dy) > .5) liquidWake();
-    }, { passive: true });
     navBox.addEventListener('click', e => {
       if (performance.now() < suppressClickUntil && e.isTrusted) {
         e.preventDefault(); e.stopPropagation();
@@ -899,19 +908,19 @@ document.addEventListener('DOMContentLoaded', () => {
     setActiveNav(candidate);
   }
 
-  let spyDirty = false;
+  let spyDirty = true, spySeq = -1;
   function requestSpy() {
-    if (spyDirty) return;
     spyDirty = true;
     window.__dustLoop.wake();
   }
   window.__dustLoop.add(() => {
+    const ss = window.__scrollState;
+    if (ss && ss.seq !== spySeq) { spySeq = ss.seq; spyDirty = true; }
     if (!spyDirty) return false;
     spyDirty = false;
     updateScrollSpy();
     return false;
   });
-  window.addEventListener('scroll', requestSpy, { passive: true });
   window.addEventListener('resize', requestSpy);
   window.addEventListener('load', requestSpy);
   navLinks.forEach(link => link.addEventListener('click', () => {
@@ -1171,7 +1180,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const q2 = (v) => (Math.round(v * 100) / 100).toFixed(2);
     const q1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
 
+    let fxSeq = -1;
     function fxTick() {
+      const ssFx = window.__scrollState;
+      if (ssFx && ssFx.seq !== fxSeq) {
+        if (fxSeq >= 0) {
+          skewTarget = calmMotion ? 0 :
+            Math.max(-0.6, Math.min(0.6, ssFx.dy * 0.02));
+          lastScrollAt = ssFx.at;
+        }
+        fxSeq = ssFx.seq;
+        scrollDirty = true;
+      }
       if (!fxMeasured) fxMeasure();
       let busy = false;
       const sy = window.scrollY || 0;
@@ -1424,14 +1444,7 @@ document.addEventListener('DOMContentLoaded', () => {
     /* magnetic targets are driven from the tick (nearest-wins), so no
        per-element listeners; scroll feeds parallax + skew into the
        same loop, on touch devices too */
-    window.addEventListener('scroll', () => {
-      const y = window.scrollY || 0;
-      skewTarget = calmMotion ? 0 : Math.max(-0.6, Math.min(0.6, (y - lastScrollY) * 0.02));
-      lastScrollY = y;
-      lastScrollAt = performance.now();
-      scrollDirty = true;
-      fxWake();
-    }, { passive: true });
+    /* scroll feeds parallax + skew via __scrollState in fxTick */
     window.addEventListener('resize', () => { scrollDirty = true; fxWake(); });
 
     /* the whole hero section steers the avatar, not just the card */
@@ -1711,7 +1724,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pointermove', function (e) {
     if (e.pointerType === 'touch') return;
     mouseX = e.clientX; mouseY = e.clientY; lastPointerAt = performance.now();
-    wake();
+    stampActivity();
   }, { passive: true });
   document.documentElement.addEventListener('pointerleave', function () {
     mouseX = -9999; mouseY = -9999; wake();
@@ -1740,22 +1753,21 @@ document.addEventListener('DOMContentLoaded', () => {
      No wheel hijack, no per-frame scrollTo: the trackpad's own
      momentum drives the page and anchors use CSS smooth scrolling.
      Alive effects merely react to the resulting scroll velocity. */
-  var scrollEndTimer = null;
-  window.addEventListener('scroll', function () {
-    var y = window.scrollY || 0;
-    scrollVel = scrollVel * 0.7 + (y - lastScrollY) * 0.3;
-    lastScrollY = y;
-    if (!document.body.classList.contains('is-scrolling')) {
-      document.body.classList.add('is-scrolling');
+  /* scroll velocity/classes come from the one shared listener;
+     activity stamps drive the idle sleep below */
+  var lastActivity = performance.now(), aliveSeq = -1, isIdle = false;
+  function stampActivity() {
+    lastActivity = performance.now();
+    if (isIdle) {
+      isIdle = false;
+      document.body.classList.remove('is-idle');
+      if (marqueeAnim && marqueeVisible) marqueeAnim.play();
     }
-    document.body.classList.toggle('scrolled', y > 48);
-    clearTimeout(scrollEndTimer);
-    scrollEndTimer = setTimeout(function () {
-      document.body.classList.remove('is-scrolling');
-      wake();
-    }, 140);
     wake();
-  }, { passive: true });
+  }
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (ev) {
+    window.addEventListener(ev, stampActivity, { passive: true });
+  });
 
   /* ---------- dust (Rust/WASM step, JS fallback, 30fps draw) ----------
      Motes are soft dots: canvas runs at DPR 1 and redraws at 30fps,
@@ -1882,6 +1894,7 @@ document.addEventListener('DOMContentLoaded', () => {
   var avatar = document.getElementById('avatarPlay');
   var popping = false;
   function avatarBurst() {
+    stampActivity();
     if (window.__dustPlay) window.__dustPlay('pop');
     if (calm) { wake(); return; } /* sound only, no burst/pop flight */
     if (avatar && !popping) {
@@ -2363,22 +2376,42 @@ document.addEventListener('DOMContentLoaded', () => {
   function tick(now, dt) {
     var busy = false;
 
+    /* shared scroll state: velocity + activity, once per frame */
+    var ss = window.__scrollState;
+    if (ss && ss.seq !== aliveSeq) {
+      if (aliveSeq >= 0) {
+        scrollVel = ss.vel;
+        lastActivity = ss.at;
+        if (isIdle) {
+          isIdle = false;
+          document.body.classList.remove('is-idle');
+          if (marqueeAnim && marqueeVisible) marqueeAnim.play();
+        }
+      }
+      aliveSeq = ss.seq;
+    }
     scrollVel *= Math.pow(0.02, dt); /* decays fast when still */
+    if (Math.abs(scrollVel) < 0.05) scrollVel = 0;
     var fastScroll = Math.abs(scrollVel) > 26;
 
-    /* headings/marquee lean with smoothed scroll velocity */
-    if (Math.abs(scrollVel) < 0.05) scrollVel = 0;
-    var leanTarget = calm ? 0 : clamp(scrollVel * 0.04, -1.3, 1.3);
-    lean = lerp(lean, leanTarget, 1 - Math.pow(0.001, dt));
-    if (Math.abs(lean) > 0.008 || Math.abs(leanTarget) > 0.02) {
-      document.body.style.setProperty('--lean', lean.toFixed(3) + 'deg');
-      busy = true;
-    } else if (lean !== 0) {
-      lean = 0;
-      document.body.style.setProperty('--lean', '0deg');
+    /* idle sleep: after a few seconds without interaction the dust
+       stops, hero CSS loops pause (body.is-idle), the marquee pauses,
+       and this tick stops asking for frames. Any pointer/key/scroll
+       stamps activity and wakes everything. */
+    var idleNow = !calm && (now - lastActivity > 6000);
+    if (idleNow !== isIdle) {
+      isIdle = idleNow;
+      document.body.classList.toggle('is-idle', isIdle);
+      if (marqueeAnim) {
+        if (isIdle) marqueeAnim.pause();
+        else if (marqueeVisible) marqueeAnim.play();
+      }
     }
+
     /* hero leaves slower than the page: card drifts up + dims,
-       ambient mesh lags behind (parallax), transform/opacity only */
+       ambient mesh lags behind (parallax), transform/opacity only.
+       Lead-card scene parallax lives in the pointer-FX tick on cached
+       geometry; no --lean/--sy writes, no per-frame rect reads here. */
     if (heroVisible && heroCardEl) {
       var hp = clamp((window.scrollY || 0) / 540, 0, 1);
       if (Math.abs(hp - heroP) > 0.002) {
@@ -2391,34 +2424,23 @@ document.addEventListener('DOMContentLoaded', () => {
           hp > 0.001 ? 'translateY(' + (64 * hpK * hp).toFixed(1) + 'px)' : '';
       }
     }
-    /* lead-card scenes parallax inside their stage while scrolling
-       past: two rect reads, only while Projects is on screen */
-    if (projectsVisible && (Math.abs(scrollVel) > 0.15 || Math.abs(lean) > 0.05)) {
-      var vh2 = window.innerHeight;
-      leadCards.forEach(function (card) {
-        var r = card.getBoundingClientRect();
-        var off = clamp((r.top + r.height / 2 - vh2 / 2) / vh2, -1, 1);
-        card.style.setProperty('--sy', (off * -15 * (calm ? 0.45 : 1)).toFixed(1) + 'px');
-      });
-      busy = true;
-    }
 
-    if (heroVisible) {
-      /* dust + weight-wave pause while the page flies past; they
-         resume on their own as velocity decays */
+    if (heroVisible && !isIdle) {
+      /* dust at 15fps + weight-wave pause while the page flies past;
+         they resume on their own as velocity decays */
       if (!calm && !fastScroll) {
         dustAcc += dt;
-        if (dustAcc >= 1 / 30) {
+        if (dustAcc >= 1 / 15) {
           drawDust(Math.min(dustAcc, 0.05), now);
           dustAcc = 0;
         }
         if (Math.abs(scrollVel) < 3) stepName(now, dt);
       }
-      if (!calm) busy = true; /* ambient dust is the idle heartbeat */
+      if (!calm) busy = true; /* ambient dust heartbeat, only while awake */
     }
     if (aboutVisible) updateWords();
 
-    if (marqueeAnim && marqueeVisible) {
+    if (marqueeAnim && marqueeVisible && !isIdle) {
       var rate = 1 + clamp(scrollVel * 0.09, -4.5, 5);
       if (Math.abs(rate - marqueeRate) > 0.06) {
         marqueeRate = rate;
